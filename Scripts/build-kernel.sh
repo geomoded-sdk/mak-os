@@ -36,7 +36,7 @@ make -C "$ROOT/Filesystem/pineapplefs-c"
 sudo install -D -m 0755 "$ROOT/Filesystem/pineapplefs-c/pineapplefs-mkfs" \
   /usr/local/bin/pineapplefs-mkfs
 
-echo "==> Usando fonte oficial do Linux + código OEM-X: $KERNEL_SOURCE_DIR"
+echo "==> Usando kernel oem - x + código OEM-X: $KERNEL_SOURCE_DIR"
 mkdir -p "$TARGET_DIR"
 if [ ! -d "$KERNEL_SOURCE_DIR" ]; then
   if [ ! -f "$KERNEL_ARCHIVE" ] && compgen -G "$KERNEL_ARCHIVE.part-*" >/dev/null; then
@@ -134,9 +134,9 @@ grep -qxF 'obj-y += pineapple/' "$KERNSRC/drivers/Makefile" \
 #      placa fora da lista = kernel panic no boot)
 #    * ids.txt            → pineapple_ids.h (PowerBook IDs desta build)
 # =============================================================================
-echo "==> Gerando allowlist de hardware (Kernel/hwlist.txt → allowed_hw.h)"
-bash "$ROOT/Scripts/gen-allowed-hw.sh" \
-  "$ROOT/Kernel/hwlist.txt" "$DEST/hwcheck/allowed_hw.h"
+# echo "==> Gerando allowlist de hardware (Kernel/hwlist.txt → allowed_hw.h)"
+# bash "$ROOT/Scripts/gen-allowed-hw.sh" \
+#   "$ROOT/Kernel/hwlist.txt" "$DEST/hwcheck/allowed_hw.h"
 
 echo "==> Gerando lista de PowerBook IDs (ids.txt → pineapple_ids.h)"
 {
