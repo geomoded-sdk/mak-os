@@ -10,7 +10,7 @@ MODEL_NAME="vosk-model-small-pt-0.3"
 MODEL_URL="https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip"
 
 echo "==> Instalando TTS e captura de áudio"
-sudo apt install -y espeak-ng alsa-utils python3-venv
+sudo apt install -y espeak-ng alsa-utils python3-venv wget unzip
 
 echo "==> Criando ambiente virtual para o Vosk (sem alterar o Python do sistema)"
 mkdir -p "$(dirname "$VENV")"
