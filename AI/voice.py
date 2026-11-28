@@ -1,99 +1,130 @@
 # =============================================================================
 #  pineapple voice — síntese e reconhecimento de voz locais para o Pineapple AI
 #
-#  TTS:  espeak-ng (padrão) ou piper (qualidade, opcional)
-#  STT:  Vosk (offline, modelo ~50 MB) — grava com arecord/sox
+#  TTS: espeak-ng (padrão) ou piper (qualidade, opcional)
+#  STT: Vosk (offline) — gravação via arecord
 # =============================================================================
+import importlib.util
+import json
 import os
-import shlex
 import shutil
 import subprocess
 import tempfile
+import wave
 from pathlib import Path
 
-TTS_ENGINE = os.environ.get("PINEAPPLE_TTS", "espeak")
+TTS_ENGINE = os.environ.get("PINEAPPLE_TTS", "espeak").lower()
 VOSK_MODEL_DIR = os.environ.get("VOSK_MODEL_DIR", str(Path.home() / ".local/share/vosk"))
-
 LANG = os.environ.get("PINEAPPLE_LANG", "pt-BR")
 
 
 class TTS:
-    """Síntese de voz local."""
+    """Síntese de voz local com fallback entre Piper e espeak-ng."""
 
     @staticmethod
     def available():
         return shutil.which("espeak-ng") is not None or shutil.which("piper") is not None
 
+    @staticmethod
+    def _player():
+        for name in ("pw-play", "paplay", "aplay"):
+            player = shutil.which(name)
+            if player:
+                return player
+        return None
+
     def speak(self, text: str):
-        if shutil.which("piper"):
-            # piper — voz de alta qualidade (onix-pt_BR)
-            voice = Path.home() / ".local/share/piper-voices" / "pt_BR"
-            model = voice / "onix" / "pt_BR-onix-medium.onnx"
-            if model.exists():
-                subprocess.run(
-                    ["piper", "--model", str(model), "--output_raw"]
-                    + shlex.split(text),
-                    check=False,
-                )
-                return
-        # fallback: espeak-ng
-        if shutil.which("espeak-ng"):
-            subprocess.run(
-                ["espeak-ng", "-v", "pt-br", "-s", "150", text], check=False
-            )
+        piper = shutil.which("piper")
+        player = self._player()
+        model = (
+            Path.home() / ".local/share/piper-voices" / "pt_BR"
+            / "onix" / "pt_BR-onix-medium.onnx"
+        )
+
+        prefer_piper = TTS_ENGINE == "piper"
+        if piper and player and model.is_file() and (prefer_piper or TTS_ENGINE != "espeak"):
+            try:
+                with tempfile.TemporaryDirectory() as tmp:
+                    audio = Path(tmp) / "speech.wav"
+                    subprocess.run(
+                        [piper, "--model", str(model), "--output_file", str(audio)],
+                        input=text, text=True, check=True,
+                    )
+                    if audio.is_file() and audio.stat().st_size:
+                        subprocess.run([player, str(audio)], check=True)
+                        return
+            except (OSError, subprocess.SubprocessError):
+                # Piper/model/player may fail; use the installed fallback below.
+                pass
+
+        espeak = shutil.which("espeak-ng")
+        if espeak:
+            subprocess.run([espeak, "-v", "pt-br", "-s", "150", text], check=True)
             return
-        raise RuntimeError("nenhum motor de TTS instalado (espeak-ng ou piper)")
+
+        if piper and player and model.is_file():
+            with tempfile.TemporaryDirectory() as tmp:
+                audio = Path(tmp) / "speech.wav"
+                subprocess.run(
+                    [piper, "--model", str(model), "--output_file", str(audio)],
+                    input=text, text=True, check=True,
+                )
+                subprocess.run([player, str(audio)], check=True)
+                return
+        raise RuntimeError("TTS indisponível: instale espeak-ng ou configure Piper com modelo e player de áudio")
 
 
 class STT:
     """Reconhecimento de voz offline com Vosk."""
 
     MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip"
+    MODEL_NAME = "vosk-model-small-pt-0.3"
 
     @staticmethod
     def available():
-        return shutil.which("arecord") is not None and shutil.which("sox") is not None
+        return shutil.which("arecord") is not None and importlib.util.find_spec("vosk") is not None
 
     def _ensure_model(self):
-        model_path = Path(VOSK_MODEL_DIR)
-        if model_path.exists():
+        model_root = Path(VOSK_MODEL_DIR)
+        model_path = model_root / self.MODEL_NAME
+        if model_path.is_dir():
             return model_path
+        # Also support a user-specified path that already points at the model.
+        if (model_root / "am").is_dir() and (model_root / "conf").is_dir():
+            return model_root
+
         print("Baixando modelo de voz (pt-BR)...")
-        subprocess.run(["wget", "-q", self.MODEL_URL, "-O", "/tmp/vosk.zip"], check=True)
-        subprocess.run(["unzip", "-q", "-o", "/tmp/vosk.zip", "-d", VOSK_MODEL_DIR], check=True)
-        return Path(VOSK_MODEL_DIR) / "vosk-model-small-pt-0.3"
+        model_root.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "vosk.zip"
+            subprocess.run(["wget", "-q", self.MODEL_URL, "-O", str(archive)], check=True)
+            subprocess.run(["unzip", "-q", "-o", str(archive), "-d", str(model_root)], check=True)
+        if not model_path.is_dir():
+            raise RuntimeError("download do modelo Vosk terminou, mas a pasta esperada não existe")
+        return model_path
 
     def listen(self, seconds: int = 5) -> str:
         if not self.available():
-            raise RuntimeError("instale arecord e sox para usar voz")
-        try:
-            from vosk import KaldiRecognizer, Model
-            import json
-            import wave
-        except ImportError:
-            raise RuntimeError("instale o Vosk: pip install vosk") from None
+            raise RuntimeError("instale arecord e Vosk para usar reconhecimento de voz")
+        seconds = max(1, min(int(seconds), 30))
+        from vosk import KaldiRecognizer, Model
 
-        model_path = self._ensure_model()
-        model = Model(str(model_path))
-
+        model = Model(str(self._ensure_model()))
         with tempfile.TemporaryDirectory() as tmp:
-            wav = os.path.join(tmp, "capture.wav")
+            wav_path = Path(tmp) / "capture.wav"
             subprocess.run(
                 ["arecord", "-f", "S16_LE", "-r", "16000", "-c", "1",
-                 "-d", str(seconds), wav],
-                check=False,
+                 "-d", str(seconds), str(wav_path)],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
-            if not os.path.exists(wav):
-                return ""
-            with wave.open(wav, "rb") as wf:
+            with wave.open(str(wav_path), "rb") as wf:
                 rec = KaldiRecognizer(model, 16000)
                 while True:
                     data = wf.readframes(4000)
                     if not data:
                         break
                     rec.AcceptWaveform(data)
-                result = json.loads(rec.FinalResult())
-                return result.get("text", "")
+                return json.loads(rec.FinalResult()).get("text", "")
 
 
 class VoiceAssistant:
