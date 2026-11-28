@@ -233,12 +233,6 @@ winetricks
 
 # --- multimídia ---
 ffmpeg
-libvpx-dev
-libdav1d-dev
-libjpeg62-turbo
-libpng16-16t64
-libwebp7
-libopenexr-3-1-30
 EOF
 
 # Flatpak remoto por padrão
