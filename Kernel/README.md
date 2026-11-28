@@ -51,7 +51,7 @@ Lista vazia = sem restrição PCI (só o PowerBook ID vale).
 ## Identidade e "esconder a marca"
 
 O build **modifica o fonte Linux** (`include/linux/uts.h` etc.): `uname -s`
-retorna `Pineapple` e `/proc/version` começa com `OEM-X version …`.
+retorna `OEM-X` e `/proc/version` começa com `OEM-X version …`.
 O artefato do kernel **não se chama `vmlinuz`** — é **`pineapple.ekern`**
 (o initramfs live é `pineapple.boot`).
 
