@@ -304,13 +304,15 @@ Type=Application
 DesktopNames=PineappleOS;
 EOF
 
+mkdir -p config/includes.chroot/usr/share/applications
+
 # Desktop entry do Pineapple Assistant (chat local via Ollama).
 cat > config/includes.chroot/usr/share/applications/pineapple-assistant.desktop <<'EOF'
 [Desktop Entry]
 Name=Pineapple Assistant
 Comment=Assistente local do Pineapple OS
 Exec=/usr/bin/pineapple-assistant
-Icon=pineapple-logo
+Icon=/usr/share/pineappleos/Icons/pineapple-icons/scalable/apps/pineapple-logo.svg
 Terminal=false
 Type=Application
 Categories=Utility;
