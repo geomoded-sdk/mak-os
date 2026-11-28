@@ -151,10 +151,6 @@ fi
 cat > config/package-lists/pineappleos.list.chroot <<'EOF'
 # --- sistema base ---
 linux-image-amd64
-linux-headers-amd64
-build-essential
-libelf-dev
-libssl-dev
 firmware-linux
 firmware-linux-nonfree
 systemd-sysv
@@ -262,14 +258,17 @@ cp -r "$ROOT"/Desktop "$ROOT"/Dock "$ROOT"/Launcher "$ROOT"/Launchpad "$ROOT"/Mi
 
 # Binários compilados da interface (produzidos por Scripts/build-iso-binaries.sh).
 # Sem eles a sessão (units systemd) não sobe: as units chamam /usr/local/bin/*.
-if [ -d "$ROOT/build/iso-stage/usr/local/bin" ]; then
-    echo "==> Instalando binários compilados (Rust + Python) na imagem"
-    mkdir -p config/includes.chroot/usr/local/bin config/includes.chroot/usr/bin
-    cp -r "$ROOT/build/iso-stage/usr/local/bin/." config/includes.chroot/usr/local/bin/
-    cp -r "$ROOT/build/iso-stage/usr/bin/." config/includes.chroot/usr/bin/
-else
-    echo "AVISO: build/iso-stage ausente — a ISO sairá SEM os binários da interface"
-fi
+STAGE="$ROOT/build/iso-stage"
+for bin in pineapple-shell pineapple-dock pineapple-launcher pineapple-launchpad pineapple-mission pineapple-canopy pineapple-gestures pineapple-orchard; do
+    [ -x "$STAGE/usr/local/bin/$bin" ] || { echo "ERRO: binário obrigatório ausente: $bin" >&2; exit 1; }
+done
+for bin in pineapple-wallpaper pineapple-ai; do
+    [ -x "$STAGE/usr/bin/$bin" ] || { echo "ERRO: aplicativo obrigatório ausente: $bin" >&2; exit 1; }
+done
+echo "==> Instalando binários compilados na imagem"
+mkdir -p config/includes.chroot/usr/local/bin config/includes.chroot/usr/bin
+cp -r "$STAGE/usr/local/bin/." config/includes.chroot/usr/local/bin/
+cp -r "$STAGE/usr/bin/." config/includes.chroot/usr/bin/
 
 # Entrada de sessão Wayland para o SDDM: senão o greeter não lista "Pineapple OS".
 echo "==> Entrada de sessão Wayland do SDDM"
