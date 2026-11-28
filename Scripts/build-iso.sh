@@ -148,8 +148,6 @@ fi
 
 # ------------------------------------------------------------ incluir pacotes
 # Lista de pacotes base do Pineapple OS
-cat > config/package-lists/pineappleos.list.chroot <<'EOF'
-# --- sistema base ---
 if [ "$ARCH" = "amd64" ]; then
   KERNEL_PACKAGE="linux-image-amd64"
 elif [ "$ARCH" = "arm64" ]; then
@@ -158,7 +156,9 @@ else
   echo "ERRO: arquitetura não suportada pela ISO: $ARCH" >&2
   exit 1
 fi
-$KERNEL_PACKAGE
+cat > config/package-lists/pineappleos.list.chroot <<'EOF'
+# --- sistema base ---
+__KERNEL_PACKAGE__
 firmware-linux
 firmware-linux-nonfree
 systemd-sysv
@@ -237,6 +237,8 @@ rsync
 # --- multimídia ---
 ffmpeg
 EOF
+
+sed -i "s/__KERNEL_PACKAGE__/$KERNEL_PACKAGE/" config/package-lists/pineappleos.list.chroot
 
 # Flatpak remoto por padrão
 mkdir -p config/includes.chroot/usr/share/pineappleos/scripts
