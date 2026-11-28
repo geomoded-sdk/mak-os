@@ -1,10 +1,6 @@
 # =============================================================================
-#  /etc/os-release — identidade do Pineapple OS
-#
-#  Este arquivo substitui o os-release do Debian/Ubuntu na imagem, para que o
-#  sistema se apresente como "Pineapple OS" (e não como GNU/Linux genérico).
-#  É a única camada "visível" de identidade do sistema junto com o uname
-#  (CONFIG_LOCALVERSION="-oemx", ver Kernel/config-oem-x).
+# /etc/os-release — identidade do Pineapple OS
+# O nome do repositório mak-os não define o nome do sistema operacional.
 # =============================================================================
 NAME="Pineapple OS"
 ID=pineappleos
@@ -13,6 +9,6 @@ VERSION="0.1"
 VERSION_ID="0.1"
 VERSION_CODENAME=pineapple
 ID_LIKE=debian
-HOME_URL="https://example.org/pineappleos"
-SUPPORT_URL="https://example.org/pineappleos/support"
-BUG_REPORT_URL="https://example.org/pineappleos/issues"
+HOME_URL="https://github.com/geomoded-sdk/mak-os"
+SUPPORT_URL="https://github.com/geomoded-sdk/mak-os/issues"
+BUG_REPORT_URL="https://github.com/geomoded-sdk/mak-os/issues"

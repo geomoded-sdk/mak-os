@@ -11,12 +11,22 @@ O Pineapple OS integra o **Ollama** como assistente local, garantindo privacidad
 | `pineapple-ai.py`        | CLI: `pineapple-ai "pergunta"`                               |
 | `pineapple-assistant.py` | Interface gráfica GTK4 de chat                         |
 | `setup-ollama.sh`  | Instala Ollama + serviço systemd + modelo              |
+| `voice.py` + `pineapple-voice.py` | Voz opcional: Vosk STT e TTS local |
 
 ## Instalação
 
 ```bash
 ./AI/setup-ollama.sh
 ```
+
+Para recursos de voz (opcionais), instale as dependências isoladas sem alterar o Python do sistema:
+
+```bash
+./AI/setup-voice.sh
+pineapple-voice 5
+```
+
+O aplicativo gráfico **Pineapple Assistant** fica disponível no menu de aplicativos após a compilação da ISO. Ele usa o módulo Python local `pineapple_ai.py`; a interface não é iniciada automaticamente junto com a sessão para evitar consumo desnecessário de recursos.
 
 ## Capacidades do agente
 

@@ -121,7 +121,7 @@ lb config \
   --debian-installer-distribution "$SUITE" \
   --apt-recommends false \
   --security false \
-  --linux-flavours "amd64" \
+  --linux-flavours "$ARCH" \
   --bootloader grub2 \
   --firmware-chroot false \
   --firmware-binary false \
@@ -148,13 +148,17 @@ fi
 
 # ------------------------------------------------------------ incluir pacotes
 # Lista de pacotes base do Pineapple OS
+if [ "$ARCH" = "amd64" ]; then
+  KERNEL_PACKAGE="linux-image-amd64"
+elif [ "$ARCH" = "arm64" ]; then
+  KERNEL_PACKAGE="linux-image-arm64"
+else
+  echo "ERRO: arquitetura não suportada pela ISO: $ARCH" >&2
+  exit 1
+fi
 cat > config/package-lists/pineappleos.list.chroot <<'EOF'
 # --- sistema base ---
-linux-image-amd64
-linux-headers-amd64
-build-essential
-libelf-dev
-libssl-dev
+__KERNEL_PACKAGE__
 firmware-linux
 firmware-linux-nonfree
 systemd-sysv
@@ -205,7 +209,6 @@ accountsservice
 dbus
 polkitd
 sddm
-greetd
 gnupg
 libgcrypt20
 libsodium23
@@ -227,23 +230,15 @@ fuse3
 udisks2
 smartmontools
 file-roller
-gnome-disk-utility
 rsync
-git
 
-# --- compatibilidade ---
-wine
-winetricks
+# Compatibilidade Windows (Wine/Winetricks) fica fora da ISO base; instalar sob demanda.
 
 # --- multimídia ---
 ffmpeg
-libvpx-dev
-libdav1d-dev
-libjpeg62-turbo
-libpng16-16t64
-libwebp7
-libopenexr-3-1-30
 EOF
+
+sed -i "s/__KERNEL_PACKAGE__/$KERNEL_PACKAGE/" config/package-lists/pineappleos.list.chroot
 
 # Flatpak remoto por padrão
 mkdir -p config/includes.chroot/usr/share/pineappleos/scripts
@@ -262,14 +257,17 @@ cp -r "$ROOT"/Desktop "$ROOT"/Dock "$ROOT"/Launcher "$ROOT"/Launchpad "$ROOT"/Mi
 
 # Binários compilados da interface (produzidos por Scripts/build-iso-binaries.sh).
 # Sem eles a sessão (units systemd) não sobe: as units chamam /usr/local/bin/*.
-if [ -d "$ROOT/build/iso-stage/usr/local/bin" ]; then
-    echo "==> Instalando binários compilados (Rust + Python) na imagem"
-    mkdir -p config/includes.chroot/usr/local/bin config/includes.chroot/usr/bin
-    cp -r "$ROOT/build/iso-stage/usr/local/bin/." config/includes.chroot/usr/local/bin/
-    cp -r "$ROOT/build/iso-stage/usr/bin/." config/includes.chroot/usr/bin/
-else
-    echo "AVISO: build/iso-stage ausente — a ISO sairá SEM os binários da interface"
-fi
+STAGE="$ROOT/build/iso-stage"
+for bin in pineapple-shell pineapple-dock pineapple-launcher pineapple-launchpad pineapple-mission pineapple-canopy pineapple-gestures pineapple-orchard; do
+    [ -x "$STAGE/usr/local/bin/$bin" ] || { echo "ERRO: binário obrigatório ausente: $bin" >&2; exit 1; }
+done
+for bin in pineapple-wallpaper pineapple-ai; do
+    [ -x "$STAGE/usr/bin/$bin" ] || { echo "ERRO: aplicativo obrigatório ausente: $bin" >&2; exit 1; }
+done
+echo "==> Instalando binários compilados na imagem"
+mkdir -p config/includes.chroot/usr/local/bin config/includes.chroot/usr/bin
+cp -r "$STAGE/usr/local/bin/." config/includes.chroot/usr/local/bin/
+cp -r "$STAGE/usr/bin/." config/includes.chroot/usr/bin/
 
 # Entrada de sessão Wayland para o SDDM: senão o greeter não lista "Pineapple OS".
 echo "==> Entrada de sessão Wayland do SDDM"
@@ -306,6 +304,20 @@ Type=Application
 DesktopNames=PineappleOS;
 EOF
 
+mkdir -p config/includes.chroot/usr/share/applications
+
+# Desktop entry do Pineapple Assistant (chat local via Ollama).
+cat > config/includes.chroot/usr/share/applications/pineapple-assistant.desktop <<'EOF'
+[Desktop Entry]
+Name=Pineapple Assistant
+Comment=Assistente local do Pineapple OS
+Exec=/usr/bin/pineapple-assistant
+Icon=/usr/share/pineappleos/Icons/pineapple-icons/scalable/apps/pineapple-logo.svg
+Terminal=false
+Type=Application
+Categories=Utility;
+EOF
+
 # Desktop entry do instalador Orchard (app normal no live e no sistema).
 echo "==> Desktop entry do Orchard"
 mkdir -p config/includes.chroot/usr/share/applications
@@ -338,7 +350,7 @@ for u in pineapple-setup.service pineapple-compositor.service \
          pineapple-dock.service pineapple-launcher.service \
          pineapple-launchpad.service pineapple-mission.service \
          pineapple-gestures.service pineapple-notifyd.service \
-         pineapple-control-center.service pineapple-ai.service; do
+         pineapple-control-center.service; do
     ln -sf "../$u" "$WANTS/$u"
 done
 
@@ -400,6 +412,12 @@ if [ -d "$KERNEL_DIST/lib/modules" ]; then
   cp -a "$KERNEL_DIST/lib/modules/." config/includes.chroot/lib/modules/
 fi
 
+# ARM64 usa o kernel Debian arm64 e o boot EFI padrão do live-build.
+# O kernel OEM-X e a ponte El Torito customizada são x86_64-only.
+if [ "$ARCH" = "arm64" ]; then
+  echo "==> ARM64: usando boot padrão live-build (kernel Debian arm64)"
+  rm -f config/hooks/0020-pineapple-grub.cfg.hook.binary
+else
 # ------------------------------------------------------------ ponte El Torito
 # O firmware ainda usa o core El Torito compatível para BIOS/UEFI, mas nunca
 # apresenta a interface do GRUB: ele transfere o controle imediatamente para
@@ -448,9 +466,23 @@ GRUB
 EOF
 chmod +x config/hooks/0020-pineapple-grub.cfg.hook.binary
 
+
+fi # ARCH=amd64 custom OEM-X boot bridge; ARM64 skips this block
+
 # ------------------------------------------------------------ build
 echo "==> Gerando a ISO (isso pode levar vários minutos)"
 lb build 2>&1 | tee "$ROOT/Installer/live-build/build.log"
+
+# ARM64: keep the live-build generated ISO and EFI boot layout. The x86 OEM-X
+# hybrid EFI reconstruction below is intentionally not used on this architecture.
+if [ "$ARCH" = "arm64" ]; then
+  ARM_ISO="$ROOT/pineappleos-$SUITE-arm64.iso"
+  [ -f binary.iso ] || { echo "ERRO: binary.iso ausente após live-build" >&2; exit 1; }
+  cp binary.iso "$ARM_ISO"
+  [ -s "$ARM_ISO" ] || { echo "ERRO: ISO ARM64 vazia" >&2; exit 1; }
+  echo "==> ISO ARM64 experimental criada: $ARM_ISO"
+  exit 0
+fi
 
 # ------------------------------------------------------------ ISO híbrida (Rufus/USB)
 # O live-build gera a imagem BIOS do GRUB. Nós a mantemos como fallback BIOS,

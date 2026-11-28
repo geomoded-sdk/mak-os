@@ -280,3 +280,66 @@ jobs:
           # teste gráfico recompacta 1,5 GiB de squashfs e escondia o ponto
           # real da falha atrás de um timeout longo.
           GRAPHICAL=0 BOOT_TIMEOUT=300 bash Scripts/boot-test-iso.sh "$ISO"
+
+
+  iso-build-arm64:
+    name: ISO ARM64 (experimental)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install build/runtime image tools
+        run: |
+          bash Scripts/ci-apt.sh \
+            live-build debootstrap debian-archive-keyring \
+            xorriso grub-efi-arm64-bin mtools squashfs-tools \
+            libgtk-4-dev libadwaita-1-dev libwayland-dev \
+            wayland-protocols libxkbcommon-dev gobject-introspection \
+            libgirepository1.0-dev libinput-dev libudev-dev \
+            meson ninja-build pkg-config
+
+      - name: Install Rust toolchain
+        run: |
+          rustup update stable
+          rustup default stable
+
+      - name: Compile desktop components natively for ARM64
+        run: |
+          chmod +x Scripts/build-iso-binaries.sh
+          ./Scripts/build-iso-binaries.sh
+
+      - name: Generate artwork
+        run: |
+          python3 Scripts/gen-icons.py
+          python3 Scripts/gen-backgrounds.py
+          python3 Scripts/gen-catalina.py
+
+      - name: Build experimental ARM64 ISO
+        env:
+          ARCH: arm64
+          POWERBOOK_ID: ${{ secrets.POWERBOOK_ID }}
+        run: |
+          if [ -z "${POWERBOOK_ID:-}" ]; then
+            export POWERBOOK_ID=QZTM58304
+            echo "POWERBOOK_ID absent; using temporary fallback"
+          fi
+          chmod +x Scripts/build-iso.sh
+          sudo -E ./Scripts/build-iso.sh
+
+      - name: Validate ARM64 ISO boot metadata
+        run: |
+          ISO="pineappleos-stable-arm64.iso"
+          test -s "$ISO"
+          file "$ISO"
+          xorriso -indev "$ISO" -report_el_torito as_mkisofs
+          xorriso -indev "$ISO" -find / -name 'vmlinuz*' -print
+          xorriso -indev "$ISO" -find / -name '*.squashfs' -print
+
+      - name: Upload experimental ARM64 ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: pineappleos-arm64-iso-experimental
+          path: pineappleos-stable-arm64.iso
+          if-no-files-found: error

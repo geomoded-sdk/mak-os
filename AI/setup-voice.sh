@@ -1,26 +1,37 @@
 #!/bin/bash
 # =============================================================================
-#  setup-voice.sh — dependências de voz (TTS + STT) para o Pineapple AI
+#  setup-voice.sh — dependências opcionais de voz do Pineapple Assistant
 # =============================================================================
 set -euo pipefail
 
-echo "==> Instalando TTS (espeak-ng) e gravação (arecord/sox)"
-sudo apt install -y espeak-ng alsa-utils sox python3-pip
+VENV="$HOME/.local/share/pineapple-voice/venv"
+MODEL_DIR="$HOME/.local/share/vosk"
+MODEL_NAME="vosk-model-small-pt-0.3"
+MODEL_URL="https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip"
 
-echo "==> Instalando Vosk (reconhecimento offline)"
-pip3 install --user vosk
+echo "==> Instalando TTS e captura de áudio"
+sudo apt install -y espeak-ng alsa-utils python3-venv wget unzip
 
-echo "==> Baixando modelo pt-BR (primeira execução automática)"
-mkdir -p "$HOME/.local/share/vosk"
-if [ ! -d "$HOME/.local/share/vosk/vosk-model-small-pt-0.3" ]; then
-  wget -q https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip -O /tmp/vosk.zip
-  unzip -q -o /tmp/vosk.zip -d "$HOME/.local/share/vosk"
+echo "==> Criando ambiente virtual para o Vosk (sem alterar o Python do sistema)"
+mkdir -p "$(dirname "$VENV")"
+python3 -m venv "$VENV"
+"$VENV/bin/python" -m pip install --upgrade pip
+"$VENV/bin/python" -m pip install vosk
+
+echo "==> Baixando modelo de reconhecimento pt-BR"
+mkdir -p "$MODEL_DIR"
+if [ ! -d "$MODEL_DIR/$MODEL_NAME" ]; then
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' EXIT
+  wget -q "$MODEL_URL" -O "$tmp/vosk.zip"
+  unzip -q -o "$tmp/vosk.zip" -d "$MODEL_DIR"
 fi
 
-echo "==> Opcional: TTS de alta qualidade (piper)"
-read -r -p "Instalar piper (melhor voz)? [s/N] " resp
+echo "==> Opcional: instalar o mecanismo Piper"
+read -r -p "Instalar Piper (voz alternativa)? [s/N] " resp
 if [[ "$resp" =~ ^[sS]$ ]]; then
-  pip3 install --user piper-tts
+  "$VENV/bin/python" -m pip install piper-tts
+  echo "Piper instalado. Para usá-lo, configure PINEAPPLE_TTS=piper e instale uma voz compatível em ~/.local/share/piper-voices/pt_BR/onix/"
 fi
 
-echo "==> Pronto! Teste:  pineapple-voice 5"
+echo "==> Pronto! Teste: pineapple-voice 5"
