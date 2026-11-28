@@ -1,24 +1,27 @@
-# makOS performance and boot budget
+# Pineapple OS performance and build targets
 
-This project prioritizes a responsive desktop on modest hardware. The current live-image build is a runtime image, not a development environment.
+This project prioritizes a responsive desktop on modest hardware. Runtime images should not include build environments.
 
-## Current changes in the CI-hardening branch
+## CI-hardening changes in this branch
 
-- The ISO package list no longer explicitly installs build tools or development headers.
-- Version-pinned multimedia development packages were removed from the live package list; runtime applications should rely on their declared package dependencies.
-- The local AI daemon is not automatically started in the live session. It remains available for manual start when needed, avoiding background work when the user is not using AI.
-- ISO binary staging is strict. Rust components must compile and the expected executable files must exist before the image is assembled. Errors are no longer hidden by stderr redirection or converted into successful warnings.
+- Build scripts fail when required binaries are missing rather than publishing incomplete stages.
+- Build tools and development headers are removed from the default runtime package list where confirmed unnecessary.
+- The local AI daemon is not automatically started in the live session, reducing idle resource use.
+- CI is being extended for both x86-64 (Intel/AMD) and experimental ARM64.
 
-## Keep the system lean
+## Keep the runtime lean
 
 - Prefer on-demand services and applications over always-running daemons.
-- Keep the default session to the compositor, shell, dock, essential controls, and notification service.
-- Avoid duplicate desktop stacks and heavy development packages in the runtime image.
-- Keep hardware-specific and optional integrations behind settings or explicit startup.
-- Measure idle RAM, login time, application launch time, and image size on the target machine before adding optimization claims.
+- Keep default startup to compositor, shell, dock, essential controls, and notifications.
+- Avoid duplicate display/login managers and unnecessary development packages.
+- Consider large compatibility stacks (Wine/Winetricks, Android compatibility, etc.) optional packages or installation choices rather than core runtime.
+- Verify dependencies before removing them; measure idle RAM, boot time, launch time, and image size instead of inventing performance claims.
+
+## Architecture status
+
+- **amd64/x86-64:** main supported target; Intel and AMD share this architecture. OEM-X custom kernel and boot path are x86-specific.
+- **arm64/aarch64:** experimental ISO target. The current target uses distribution kernel and standard live/EFI boot path. OEM-X kernel integration, custom EFI loader, hardware-specific modules, and boot validation remain porting work.
 
 ## Acceptance checks
 
-A build is not considered successful unless all required desktop binaries are staged, the ISO is generated, ISO contents are inspected, and BIOS/UEFI boot tests complete. CI should expose build logs instead of silently continuing after failures.
-
-No numerical memory or boot-time target is claimed until measurements are recorded.
+A target is not considered complete until required binaries are staged, ISO is generated, ISO contents inspected, and firmware boot tests completed for that architecture. CI should expose logs and fail on incomplete builds.
