@@ -12,8 +12,14 @@ rm -rf "$OUT"
 mkdir -p "$RUST_BIN" "$PY_BIN"
 
 if ! pkg-config --exists gtk4-layer-shell; then
-    echo "gtk4-layer-shell missing; build/install it before compiling the desktop." >&2
-    exit 1
+    echo "==> Building gtk4-layer-shell dependency"
+    mkdir -p "$ROOT/build"
+    rm -rf "$ROOT/build/gtk4-layer-shell"
+    git clone --depth 1 https://github.com/wmww/gtk4-layer-shell.git "$ROOT/build/gtk4-layer-shell"
+    meson setup "$ROOT/build/gtk4-layer-shell/build" "$ROOT/build/gtk4-layer-shell" -Dvapi=false
+    ninja -C "$ROOT/build/gtk4-layer-shell/build"
+    sudo ninja -C "$ROOT/build/gtk4-layer-shell/build" install
+    sudo ldconfig
 fi
 
 echo "==> Compiling Rust desktop components"
