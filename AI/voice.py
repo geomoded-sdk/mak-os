@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import wave
 from pathlib import Path
@@ -16,6 +17,17 @@ from pathlib import Path
 TTS_ENGINE = os.environ.get("PINEAPPLE_TTS", "espeak").lower()
 VOSK_MODEL_DIR = os.environ.get("VOSK_MODEL_DIR", str(Path.home() / ".local/share/vosk"))
 LANG = os.environ.get("PINEAPPLE_LANG", "pt-BR")
+VOSK_VENV_DIR = Path.home() / ".local/share/pineapple-voice/venv"
+
+
+def _prepare_optional_voice_venv():
+    """Expose optional venv packages to the system-Python voice module."""
+    venv_bin = VOSK_VENV_DIR / "bin"
+    if venv_bin.is_dir():
+        os.environ["PATH"] = str(venv_bin) + os.pathsep + os.environ.get("PATH", "")
+    for site_packages in VOSK_VENV_DIR.glob("lib/python*/site-packages"):
+        if site_packages.is_dir() and str(site_packages) not in sys.path:
+            sys.path.insert(0, str(site_packages))
 
 
 class TTS:
@@ -82,7 +94,7 @@ class STT:
 
     @staticmethod
     def available():
-        return shutil.which("arecord") is not None and importlib.util.find_spec("vosk") is not None
+        _prepare_optional_voice_venv()\n        return shutil.which("arecord") is not None and importlib.util.find_spec("vosk") is not None
 
     def _ensure_model(self):
         model_root = Path(VOSK_MODEL_DIR)
