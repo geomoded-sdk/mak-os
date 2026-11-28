@@ -70,7 +70,7 @@ cd "$KERNEL_SOURCE_DIR"
 # objects compile. Remove only that stale directory entry when the subtree is
 # absent; preserve the upstream Android drivers if the directory is present.
 if [ ! -d "$KERNSRC/drivers/android" ]; then
-  if grep -Eq '^[[:space:]]*obj-y[[:space:]]*\\+= android/[[:space:]]*$' "$KERNSRC/drivers/Makefile"; then
+  if grep -Eq '^[[:space:]]*obj-y[[:space:]]*[+]= android/[[:space:]]*$' "$KERNSRC/drivers/Makefile"; then
     sed -i '/^[[:space:]]*obj-y[[:space:]]*\\+= android\\/[[:space:]]*$/d' "$KERNSRC/drivers/Makefile"
     echo "==> Compatibilidade com fonte vendorizada: removida referência a drivers/android ausente"
   fi
