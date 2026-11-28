@@ -1,8 +1,8 @@
-# Pineapple OS
+# makOS
 
-> Um sistema operacional inspirado na experiência do macOS — boot estilo Apple
-> (fundo claro + abacaxi), login estilo macOS, wallpapers dinâmicos e uma
-> identidade própria.
+> Um sistema desktop original com identidade makOS, inspirado na simplicidade visual do macOS: boot discreto, login limpo, interface integrada e wallpapers dinâmicos.
+
+O projeto mantém compatibilidade com aplicações Linux por baixo da experiência própria, sem tentar esconder dependências técnicas de documentação ou diagnóstico.
 
 **Base:** Debian/Ubuntu (live-build) · **Interface:** GTK4 + Wayland · **Linguagens:** Rust, C, Python
 
