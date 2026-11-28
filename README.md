@@ -4,6 +4,8 @@
 
 O projeto mantém compatibilidade com aplicações Linux por baixo da experiência própria, sem tentar esconder dependências técnicas de documentação ou diagnóstico.
 
+A migração de nomes antigos está em andamento: alguns executáveis, serviços, diretórios e assets ainda usam `pineapple*` como namespace interno. O nome exibido pelo sistema foi atualizado para `makOS`; os nomes internos serão renomeados em etapas para evitar quebrar a sessão e os pacotes.
+
 **Base:** Debian/Ubuntu (live-build) · **Interface:** GTK4 + Wayland · **Linguagens:** Rust, C, Python
 
 ## Características
