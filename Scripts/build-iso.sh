@@ -304,6 +304,18 @@ Type=Application
 DesktopNames=PineappleOS;
 EOF
 
+# Desktop entry do Pineapple Assistant (chat local via Ollama).
+cat > config/includes.chroot/usr/share/applications/pineapple-assistant.desktop <<'EOF'
+[Desktop Entry]
+Name=Pineapple Assistant
+Comment=Assistente local do Pineapple OS
+Exec=/usr/bin/pineapple-assistant
+Icon=pineapple-logo
+Terminal=false
+Type=Application
+Categories=Utility;
+EOF
+
 # Desktop entry do instalador Orchard (app normal no live e no sistema).
 echo "==> Desktop entry do Orchard"
 mkdir -p config/includes.chroot/usr/share/applications
