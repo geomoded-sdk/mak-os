@@ -18,6 +18,8 @@ O Pineapple OS integra o **Ollama** como assistente local, garantindo privacidad
 ./AI/setup-ollama.sh
 ```
 
+O aplicativo gráfico **Pineapple Assistant** fica disponível no menu de aplicativos após a compilação da ISO. Ele usa o módulo Python local `pineapple_ai.py`; a interface não é iniciada automaticamente junto com a sessão para evitar consumo desnecessário de recursos.
+
 ## Capacidades do agente
 
 O agente reconhece **ações locais** em português/inglês:
