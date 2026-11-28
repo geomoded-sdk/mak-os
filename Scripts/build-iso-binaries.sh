@@ -50,6 +50,8 @@ install -m755 "$ROOT/Apps/Wallpaper/pineapple-wallpaper.py" "$PY_BIN/pineapple-w
 install -m755 "$ROOT/AI/pineapple-ai.py" "$PY_BIN/pineapple-ai"
 install -m755 "$ROOT/AI/pineapple_ai.py" "$PY_BIN/pineapple_ai.py"
 install -m755 "$ROOT/AI/pineapple-assistant.py" "$PY_BIN/pineapple-assistant"
+install -m755 "$ROOT/AI/pineapple-voice.py" "$PY_BIN/pineapple-voice"
+install -m755 "$ROOT/AI/voice.py" "$PY_BIN/voice.py"
 
 echo "==> Checking staged required executables"
 for bin in pineapple-shell pineapple-dock pineapple-launcher pineapple-launchpad pineapple-mission pineapple-canopy pineapple-gestures pineapple-orchard; do
@@ -60,6 +62,8 @@ for bin in pineapple-wallpaper pineapple-ai; do
 done
 test -f "$PY_BIN/pineapple_ai.py" || { echo "ERROR: missing pineapple_ai.py import module" >&2; exit 1; }
 test -x "$PY_BIN/pineapple-assistant" || { echo "ERROR: missing Pineapple Assistant GUI" >&2; exit 1; }
+test -x "$PY_BIN/pineapple-voice" || { echo "ERROR: missing optional voice CLI" >&2; exit 1; }
+test -f "$PY_BIN/voice.py" || { echo "ERROR: missing voice module" >&2; exit 1; }
 
 echo "==> Stage complete: $OUT"
 find "$OUT" -type f -printf '%P\n' | sort
