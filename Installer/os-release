@@ -6,13 +6,13 @@
 #  É a única camada "visível" de identidade do sistema junto com o uname
 #  (CONFIG_LOCALVERSION="-oemx", ver Kernel/config-oem-x).
 # =============================================================================
-NAME="Pineapple OS"
-ID=pineappleos
-PRETTY_NAME="Pineapple OS 0.1"
+NAME="makOS"
+ID=makos
+PRETTY_NAME="makOS 0.1"
 VERSION="0.1"
 VERSION_ID="0.1"
-VERSION_CODENAME=pineapple
+VERSION_CODENAME=makos
 ID_LIKE=debian
-HOME_URL="https://example.org/pineappleos"
-SUPPORT_URL="https://example.org/pineappleos/support"
-BUG_REPORT_URL="https://example.org/pineappleos/issues"
+HOME_URL="https://github.com/geomoded-sdk/mak-os"
+SUPPORT_URL="https://github.com/geomoded-sdk/mak-os/issues"
+BUG_REPORT_URL="https://github.com/geomoded-sdk/mak-os/issues"
