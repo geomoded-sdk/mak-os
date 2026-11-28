@@ -70,7 +70,12 @@ cd "$KERNEL_SOURCE_DIR"
 # objects compile. Remove only that stale directory entry when the subtree is
 # absent; preserve the upstream Android drivers if the directory is present.
 if [ ! -d "$KERNSRC/drivers/android" ]; then
-  if grep -Eq '^[[:space:]]*obj-y[[:space:]]*\+= android/[[:space:]]*
+  if grep -Eq '^[[:space:]]*obj-y[[:space:]]*\\+= android/[[:space:]]*$' "$KERNSRC/drivers/Makefile"; then
+    sed -i '/^[[:space:]]*obj-y[[:space:]]*\\+= android\\/[[:space:]]*$/d' "$KERNSRC/drivers/Makefile"
+    echo "==> Compatibilidade com fonte vendorizada: removida referência a drivers/android ausente"
+  fi
+fi
+
 # GCC 15 usa C23 por padrão. O realmode do kernel 6.1 depende das declarações
 # booleanas GNU tradicionais; fixa GNU11 somente nesse sub-build compatível.
 printf '\n# OEM-X: compatibilidade com GCC 15+\nREALMODE_CFLAGS += -std=gnu11\n' \
