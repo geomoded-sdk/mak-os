@@ -51,13 +51,13 @@ Lista vazia = sem restrição PCI (só o PowerBook ID vale).
 ## Identidade e "esconder a marca"
 
 O build **modifica o fonte Linux** (`include/linux/uts.h` etc.): `uname -s`
-retorna `Pineapple` e `/proc/version` começa com `Pineapple version …`.
+retorna `Pineapple` e `/proc/version` começa com `OEM-X version …`.
 O artefato do kernel **não se chama `vmlinuz`** — é **`pineapple.ekern`**
 (o initramfs live é `pineapple.boot`).
 
 | Onde                          | Como o Pineapple OS aparece                          |
 |-------------------------------|------------------------------------------------------|
-| `uname -s` / `uname -r`       | `Pineapple` / `6.1.0-pineappleos`                    |
+| `uname -s` / `uname -r`       | `OEM-X` / `6.1.0-oemx`                    |
 | Artefato do kernel            | `/boot/pineapple.ekern-<release>` (nunca vmlinuz)    |
 | `/etc/os-release`             | `NAME="Pineapple OS"` (`Installer/os-release`)       |
 | Tela de boot (Plymouth/GRUB)  | fundo lavanda #262426 + abacaxi, sem "GNU/Linux"     |
