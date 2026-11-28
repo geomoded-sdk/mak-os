@@ -331,7 +331,7 @@ for u in pineapple-setup.service pineapple-compositor.service \
          pineapple-dock.service pineapple-launcher.service \
          pineapple-launchpad.service pineapple-mission.service \
          pineapple-gestures.service pineapple-notifyd.service \
-         pineapple-control-center.service pineapple-ai.service; do
+         pineapple-control-center.service; do
     ln -sf "../$u" "$WANTS/$u"
 done
 
