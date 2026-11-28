@@ -1,10 +1,8 @@
-# makOS
+# Pineapple OS
 
-> Um sistema desktop original com identidade makOS, inspirado na simplicidade visual do macOS: boot discreto, login limpo, interface integrada e wallpapers dinâmicos.
+> Sistema operacional Pineapple OS. `mak-os` é apenas o nome do repositório GitHub, não o nome do produto.
 
-O projeto mantém compatibilidade com aplicações Linux por baixo da experiência própria, sem tentar esconder dependências técnicas de documentação ou diagnóstico.
-
-A migração de nomes antigos está em andamento: alguns executáveis, serviços, diretórios e assets ainda usam `pineapple*` como namespace interno. O nome exibido pelo sistema foi atualizado para `makOS`; os nomes internos serão renomeados em etapas para evitar quebrar a sessão e os pacotes.
+O Pineapple OS é um sistema desktop com interface, sessão, instalador, identidade e componentes próprios, mantendo compatibilidade com aplicações Linux.
 
 **Base:** Debian/Ubuntu (live-build) · **Interface:** GTK4 + Wayland · **Linguagens:** Rust, C, Python
 
@@ -33,7 +31,7 @@ A migração de nomes antigos está em andamento: alguns executáveis, serviços
 - IA integrada (Ollama) como assistente local, com voz (STT/TTS offline).
 - Instalador gráfico próprio (**Orchard**, Rust + GTK4), `.deb` e repositório apt próprio com OTA.
 - Suporte nativo a Flatpak, AppImage, Wine, Darling e Waydroid.
-- **ISO x64 gerada pela CI** (GitHub Actions) e publicada como artefato.
+- **ISOs amd64 (Intel/AMD x86-64) e ARM64** planejadas/geradas por CI quando os builds correspondentes passam; ARM64 usa atualmente a base de kernel/boot padrão da distribuição e ainda é experimental.
 
 ## Estrutura
 
@@ -106,6 +104,11 @@ POWERBOOK_ID=SEU_ID ./Scripts/build-iso.sh
 - `live-build`, `debootstrap`, `gtk4`, `meson`, `ninja`, `cargo`
 - Para a interface: `libgtk-4-dev`, `libgtk-4-layer-shell-dev`, `pkg-config`
 
+## Arquiteturas
+
+- **amd64 / x86-64:** alvo principal, incluindo processadores Intel e AMD; utiliza o kernel OEM-X e o fluxo de boot customizado.
+- **arm64 / AArch64:** alvo experimental de ISO, com kernel e boot EFI padrão da distribuição por enquanto. Os componentes OEM-X específicos de x86 ainda não foram portados.
+
 ## Build rápido
 
 ```bash
@@ -118,8 +121,7 @@ POWERBOOK_ID=SEU_ID ./Scripts/build-iso.sh  # gera a ISO live (live-build)
 ./Scripts/setup-boot-themes.sh      # aplica GRUB/Plymouth/SDDM + PowerBook check
 ```
 
-> **ISO x64 sem Linux local**: a CI (GitHub Actions) compila a ISO amd64
-> automaticamente e a disponibiliza como artefato de download.
+> A CI possui build x86-64 e o novo build ARM64 experimental. A publicação como artefato depende da conclusão e validação de cada workflow.
 
 ## Instalação
 
