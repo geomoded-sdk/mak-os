@@ -71,7 +71,9 @@ cd "$KERNEL_SOURCE_DIR"
 # absent; preserve the upstream Android drivers if the directory is present.
 if [ ! -d "$KERNSRC/drivers/android" ]; then
   if grep -Fq 'android/' "$KERNSRC/drivers/Makefile"; then
-    sed -i '\\|android/|d' "$KERNSRC/drivers/Makefile"
+    tmp_makefile="$KERNSRC/drivers/Makefile.pineapple-tmp"
+    awk '!index($0, "android/")' "$KERNSRC/drivers/Makefile" > "$tmp_makefile"
+    mv "$tmp_makefile" "$KERNSRC/drivers/Makefile"
     echo "==> Compatibilidade com fonte vendorizada: removida referência a drivers/android ausente"
   fi
 fi
