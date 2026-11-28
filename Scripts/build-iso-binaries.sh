@@ -48,6 +48,7 @@ echo "==> Installing Python applications"
 find "$ROOT/Apps" -maxdepth 2 -type f -name '*.py' -exec install -m755 {} "$PY_BIN/" \;
 install -m755 "$ROOT/Apps/Wallpaper/pineapple-wallpaper.py" "$PY_BIN/pineapple-wallpaper"
 install -m755 "$ROOT/AI/pineapple-ai.py" "$PY_BIN/pineapple-ai"
+install -m755 "$ROOT/AI/pineapple_ai.py" "$PY_BIN/pineapple_ai.py"
 
 echo "==> Checking staged required executables"
 for bin in pineapple-shell pineapple-dock pineapple-launcher pineapple-launchpad pineapple-mission pineapple-canopy pineapple-gestures pineapple-orchard; do
@@ -56,6 +57,7 @@ done
 for bin in pineapple-wallpaper pineapple-ai; do
     test -x "$PY_BIN/$bin" || { echo "ERROR: missing staged app $bin" >&2; exit 1; }
 done
+test -f "$PY_BIN/pineapple_ai.py" || { echo "ERROR: missing pineapple_ai.py import module" >&2; exit 1; }
 
 echo "==> Stage complete: $OUT"
 find "$OUT" -type f -printf '%P\n' | sort
