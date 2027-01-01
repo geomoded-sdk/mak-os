@@ -23,9 +23,9 @@ as licenças dos componentes herdados permanecem intactos.
 | `pineapple/`               | Código real integrado em `drivers/pineapple/`        |
 | `pineapple/bsd/`           | Camada FreeBSD (sysctl estilo BSD, híbrido XNU)      |
 | `pineapple/bootargs/`      | Boot-args no kernel (PowerBook ID + PNFS)            |
-| `pineapple/hwcheck/`       | Allowlist de hardware por build (panic se fora)      |
+| `pineapple/hwcheck/`       | Código legado da allowlist PCI (temporariamente desativado) |
 | `pineapple/pnfs/`          | PNFS — filesystem de kernel (mount -t pnfs)          |
-| `hwlist.txt`               | Hardware autorizado NESTA build (GPU, wifi, …)       |
+| `hwlist.txt`               | Allowlist PCI reservada para reativação futura       |
 | `vendor/linux-6.1.tar.xz`  | Arquivo upstream 6.1 (nome original preservado)        |
 | `build/`                   | Diretório de build (gerado, fora do git)             |
 | `../Scripts/build-kernel.sh` | Compila o kernel + módulos + initramfs             |
