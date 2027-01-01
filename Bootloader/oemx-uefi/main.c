@@ -106,7 +106,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system_table)
     }
     print_line(L"OEM-X: boot arguments: ");
     print_line(load_options);
-    print_line(L"\\r\\n");
+    print_line(L"\r\n");
     option_bytes = (StrLen(load_options) + 1) * sizeof(CHAR16);
 
     path = FileDevicePath(self->DeviceHandle, kernel_path);
