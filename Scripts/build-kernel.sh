@@ -3,7 +3,7 @@
 #  build-kernel.sh — compila o kernel do Pineapple OS
 #
 #  O que acontece:
-#    1. Usa a árvore-fonte oficial do Linux em Kernel/linux-<versao>.
+#    1. Usa a árvore-fonte OEM-X em Kernel/oem-x (base upstream 6.1).
 #    2. Integra o código OEM-X em drivers/pineapple/.
 #    3. Aplica a configuração OEM-X (Kernel/config-oem-x).
 #    4. Compila a árvore resultante (bzImage) e os módulos.
@@ -24,7 +24,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION="${VERSION:-6.1}"
 CONFIG_FILE="${CONFIG_FILE:-$ROOT/Kernel/config-oem-x}"
 TARGET_DIR="$ROOT/Kernel/build"
-KERNEL_SOURCE_DIR="${KERNEL_SOURCE_DIR:-$ROOT/Kernel/linux-$VERSION}"
+KERNEL_SOURCE_DIR="${KERNEL_SOURCE_DIR:-$ROOT/Kernel/oem-x}"
 KERNEL_ARCHIVE="${KERNEL_ARCHIVE:-$ROOT/Kernel/vendor/linux-$VERSION.tar.xz}"
 KERNEL_BUILD_OUT="${KERNEL_BUILD_OUT:-}"
 KERNSRC="$KERNEL_SOURCE_DIR"
@@ -36,7 +36,7 @@ make -C "$ROOT/Filesystem/pineapplefs-c"
 sudo install -D -m 0755 "$ROOT/Filesystem/pineapplefs-c/pineapplefs-mkfs" \
   /usr/local/bin/pineapplefs-mkfs
 
-echo "==> Usando kernel oem - x + código OEM-X: $KERNEL_SOURCE_DIR"
+echo "==> Usando árvore-fonte OEM-X: $KERNEL_SOURCE_DIR"
 mkdir -p "$TARGET_DIR"
 if [ ! -d "$KERNEL_SOURCE_DIR" ]; then
   if [ ! -f "$KERNEL_ARCHIVE" ] && compgen -G "$KERNEL_ARCHIVE.part-*" >/dev/null; then
@@ -54,10 +54,11 @@ if [ ! -d "$KERNEL_SOURCE_DIR" ]; then
   fi
   if [ -f "$KERNEL_ARCHIVE" ]; then
     echo "==> Extraindo arquivo local do kernel: $KERNEL_ARCHIVE"
-    tar -xJf "$KERNEL_ARCHIVE" -C "$ROOT/Kernel"
+    mkdir -p "$KERNEL_SOURCE_DIR"
+    tar -xJf "$KERNEL_ARCHIVE" --strip-components=1 -C "$KERNEL_SOURCE_DIR"
   else
     echo "ERRO: fonte local ausente: $KERNEL_SOURCE_DIR" >&2
-    echo "Coloque a arvore Linux $VERSION ou o arquivo $KERNEL_ARCHIVE." >&2
+    echo "Coloque a árvore OEM-X em $KERNEL_SOURCE_DIR ou o arquivo upstream $KERNEL_ARCHIVE." >&2
     exit 1
   fi
 fi
@@ -72,7 +73,7 @@ printf '\n# OEM-X: compatibilidade com GCC 15+\nREALMODE_CFLAGS += -std=gnu11\n'
 # =============================================================================
 #  Identidade OEM-X — modifica o código da árvore-base de verdade (uname/proc/version)
 #
-#  O sistema que roda É o Linux, mas se identifica como "Pineapple" em:
+#  A árvore OEM-X deriva do kernel upstream Linux 6.1; sua identidade exposta é OEM-X:
 #    * uname -s / uname -r          → OEM-X / <release>-oemx
 #    * /proc/version                → "OEM-X version …"
 #  (mesma filosofia do Android, que renomeia o banner do kernel.)
@@ -105,7 +106,7 @@ if [ "$patched_identity" -eq 0 ]; then
   echo "    aviso: fonte não expõe UTS_SYSNAME; mantendo identidade padrão" >&2
 fi
 
-# Integra codigo Pineapple diretamente na arvore Linux vendorizada.
+# Integra código Pineapple diretamente na árvore-fonte OEM-X.
 PINEAPPLE_SOURCE="$ROOT/Kernel/pineapple"
 DEST="$KERNSRC/drivers/pineapple"
 mkdir -p "$DEST/bsd" "$DEST/bootargs" "$DEST/hwcheck" "$DEST/pnfs"

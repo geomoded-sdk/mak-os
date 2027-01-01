@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-TREE="$ROOT/Kernel/linux-6.1"
+TREE="$ROOT/Kernel/oem-x"
 
 # Windows checkouts cannot create every symlink from the Linux tarball. Read
 # the official archive's link table and materialize each link after extraction.

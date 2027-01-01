@@ -52,7 +52,7 @@ PineappleOS/
 ├── Filesystem/    # PNFS nativo + recursos APFS/HFS+ (snapshots, clones, checksums)
 ├── Installer/     # live-build, GRUB, Plymouth, SDDM, schemas, systemd, initramfs
 ├── Orchard/       # instalador próprio (motor Rust + UI GTK4/GLS Render)
-├── Kernel/        # Fonte integrado e identidade do OEM-X Kernel
+├── Kernel/        # Árvore-fonte e componentes do kernel OEM-X
 ├── Apps/          # Aplicativos nativos (Python/GTK4) + daemon de wallpaper
 ├── Compatibility/ # Flatpak, AppImage, Wine, Darling, Waydroid
 ├── Scripts/       # Scripts de build, install, testes e geração de imagens
