@@ -245,13 +245,44 @@ jobs:
 
       - name: Compilar ISO amd64
         env:
-          POWERBOOK_ID: ${{ secrets.POWERBOOK_ID }}
           PINEAPPLE_KERNEL_DIR: ${{ github.workspace }}/build/kernel-dist/boot
         run: |
-          if [ -z "${POWERBOOK_ID:-}" ]; then
-            export POWERBOOK_ID=QZTM58304
-            echo "POWERBOOK_ID ausente; usando fallback temporário QZTM58304"
+          # ID de fixture do CI: explícito, versionado em ids.txt e usado
+          # somente para provar a cadeia de boot. Builds reais informam o ID
+          # do hardware por POWERBOOK_ID ou boot.plist.
+          export POWERBOOK_ID="$(grep -m1 -E '^[A-Z0-9]{8,10}
+
+      - name: Publicar ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: pineappleos-amd64-iso
+          path: pineappleos-*.iso
+          if-no-files-found: error
+
+      - name: Instalar ferramentas de validação/boot
+        run: |
+          bash Scripts/ci-apt.sh \
+            qemu-system-x86 ovmf python3
+
+      - name: Validar estrutura da ISO (espelho do Rufus)
+        run: |
+          ISO="$(ls pineappleos-*amd64.iso | head -n1)"
+          echo "Validando: $ISO"
+          python3 Scripts/iso-inspect.py "$ISO"
+
+      - name: Boot test QEMU básico (BIOS + UEFI)
+        run: |
+          ISO="$(ls pineappleos-*amd64.iso | head -n1)"
+          # Primeiro prova o handoff kernel → initramfs → basic.target. O
+          # teste gráfico recompacta 1,5 GiB de squashfs e escondia o ponto
+          # real da falha atrás de um timeout longo.
+          GRAPHICAL=0 BOOT_TIMEOUT=300 bash Scripts/boot-test-iso.sh "$ISO"
+ ids.txt || true)"
+          if [ -z "$POWERBOOK_ID" ]; then
+            echo "ERRO: ids.txt não contém um ID de teste válido" >&2
+            exit 1
           fi
+          echo "CI PowerBook ID fixture: $POWERBOOK_ID"
           chmod +x Scripts/build-iso.sh
           sudo -E ./Scripts/build-iso.sh
 
