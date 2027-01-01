@@ -101,7 +101,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system_table)
         return EFI_NOT_FOUND;
     }
     if (!has_powerbook_id()) {
-        print_line(L"OEM-X: bootargs.txt has no PowerBook ID; kernel not started\\r\\n");
+        print_line(L"OEM-X: bootargs.txt has no PowerBook ID; kernel not started\r\n");
         return EFI_INVALID_PARAMETER;
     }
     print_line(L"OEM-X: boot arguments: ");
