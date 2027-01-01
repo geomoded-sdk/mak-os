@@ -92,8 +92,6 @@ for i, ln in enumerate(lines):
         ln = ln.rstrip() + " console=ttyS0,115200\n"
         if "earlycon=" not in ln:
             ln = ln.rstrip() + " earlycon=uart8250,io,0x3f8,115200n8 keep_bootcon loglevel=8 ignore_loglevel\n"
-        if "pineapple.hwcheck=" not in ln:
-            ln = ln.rstrip() + " pineapple.hwcheck=observe\n"
         if valid_id and "-pineapplepowerbookid=" not in ln:
             ln = ln.rstrip() + f" -pineapplepowerbookid={valid_id}\n"
         lines[i] = ln
