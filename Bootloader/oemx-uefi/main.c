@@ -14,9 +14,6 @@
 static CHAR16 kernel_path[] = L"\\OEMX\\oem-x.ekern";
 static CHAR16 args_path[] = L"\\OEMX\\bootargs.txt";
 static CHAR16 load_options[2048];
-static CHAR16 fallback_options[] =
-    L"boot=live components console=ttyS0,115200 console=tty0 "
-    L"loglevel=7 rd.debug initrd=\\OEMX\\pineapple.boot";
 
 static VOID print_line(CHAR16 *text)
 {
@@ -25,7 +22,7 @@ static VOID print_line(CHAR16 *text)
 
 /* bootargs.txt is deliberately ASCII.  It is produced alongside the FAT
  * image, keeping per-build PowerBook policy out of the loader binary. */
-static VOID load_boot_options(EFI_HANDLE device)
+static BOOLEAN load_boot_options(EFI_HANDLE device)
 {
     EFI_SIMPLE_FILE_SYSTEM_PROTOCOL *fs = NULL;
     EFI_FILE_HANDLE root = NULL, file = NULL;
@@ -56,13 +53,28 @@ static VOID load_boot_options(EFI_HANDLE device)
             out--;
         load_options[out] = L'\0';
     }
-    if (!out)
-        StrCpy(load_options, fallback_options);
-
     if (file)
         uefi_call_wrapper(file->Close, 1, file);
     if (root)
         uefi_call_wrapper(root->Close, 1, root);
+    return out > 0;
+}
+
+static BOOLEAN has_powerbook_id(VOID)
+{
+    static const CHAR16 needle[] = L"-pineapplepowerbookid=";
+    UINTN i, j;
+
+    for (i = 0; load_options[i]; i++) {
+        for (j = 0; needle[j] && load_options[i + j] == needle[j]; j++)
+            ;
+        if (!needle[j]) {
+            CHAR16 first = load_options[i + j];
+            if (first && first != L' ' && first != L'\\r' && first != L'\\n')
+                return TRUE;
+        }
+    }
+    return FALSE;
 }
 
 EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system_table)
@@ -84,7 +96,17 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system_table)
         return status;
     }
 
-    load_boot_options(self->DeviceHandle);
+    if (!load_boot_options(self->DeviceHandle)) {
+        print_line(L"OEM-X: cannot read OEMX\\\\bootargs.txt; refusing to boot without PowerBook ID\\r\\n");
+        return EFI_NOT_FOUND;
+    }
+    if (!has_powerbook_id()) {
+        print_line(L"OEM-X: bootargs.txt has no PowerBook ID; kernel not started\\r\\n");
+        return EFI_INVALID_PARAMETER;
+    }
+    print_line(L"OEM-X: boot arguments: ");
+    print_line(load_options);
+    print_line(L"\\r\\n");
     option_bytes = (StrLen(load_options) + 1) * sizeof(CHAR16);
 
     path = FileDevicePath(self->DeviceHandle, kernel_path);
