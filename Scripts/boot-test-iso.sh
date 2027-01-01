@@ -296,9 +296,9 @@ EFI_TEST_IMG="$WORK/tree/boot/grub/efi.img"
     echo "FALHA: imagem FAT UEFI OEM-X ausente na ISO extraída"
     exit 1
 }
-EFI_TEST_ARGS="boot=live components console=tty0 console=ttyS0,115200 earlycon=uart8250,io,0x3f8,115200n8 keep_bootcon loglevel=8 ignore_loglevel pineapple.hwcheck=observe"
+EFI_TEST_ARGS="boot=live components console=tty0 console=ttyS0,115200 earlycon=uart8250,io,0x3f8,115200n8 keep_bootcon loglevel=8 ignore_loglevel"
 [ -n "$VALID_ID" ] && EFI_TEST_ARGS="$EFI_TEST_ARGS -pineapplepowerbookid=$VALID_ID"
-printf '%s initrd=\\OEMX\\pineapple.boot\n' "$EFI_TEST_ARGS" > "$WORK/bootargs.txt"
+printf '%s initrd=%s\n' "$EFI_TEST_ARGS" '\OEMX\pineapple.boot' > "$WORK/bootargs.txt"
 mcopy -o -i "$EFI_TEST_IMG" "$WORK/bootargs.txt" ::/OEMX/bootargs.txt || {
     echo "FALHA: não foi possível preparar bootargs UEFI de teste"
     exit 1
