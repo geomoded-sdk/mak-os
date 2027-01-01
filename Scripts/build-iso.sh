@@ -58,7 +58,7 @@ PY
 # O loader OEM-X precisa deixar o diagnóstico visível durante os builds
 # experimentais. O splash silencioso escondia o ponto exato de falhas de
 # firmware, initramfs e GPU.
-DEFAULT_BOOT_ARGS="console=ttyS0,115200 console=tty0 earlycon=uart8250,io,0x3f8,115200n8 keep_bootcon loglevel=8 ignore_loglevel rd.debug locale=pt_BR.UTF-8 pineapple.hwcheck=lock"
+DEFAULT_BOOT_ARGS="console=ttyS0,115200 console=tty0 earlycon=uart8250,io,0x3f8,115200n8 keep_bootcon loglevel=8 ignore_loglevel rd.debug locale=pt_BR.UTF-8"
 PLIST_ARGS="$(plist_get Arguments)"
 PLIST_FS="$(plist_get FileSystem)"
 PLIST_VERBOSE="$(plist_get Verbose)"
@@ -87,14 +87,14 @@ fi
 echo "==> Pineapple OS ISO build"
 echo "    distro=$DISTRO suite=$SUITE arch=$ARCH"
 if [ -z "$BOOT_ID" ]; then
-  echo "    [ATENÇÃO] PowerBook ID vazio (env POWERBOOK_ID/boot.plist) — o live boot"
-  echo "              exigirá -pineapplepowerbookid=<ID> na tela do GRUB (senão: panic)."
-else
-  echo "    powerbook_id=$BOOT_ID"
-  if [ -f "$ROOT/ids.txt" ] && ! grep -qx "$BOOT_ID" "$ROOT/ids.txt"; then
-    echo "    [ATENÇÃO] PowerBook ID '$BOOT_ID' NÃO está em ids.txt — boot dará panic."
-  fi
+  echo "ERRO: PowerBook ID obrigatório ausente (POWERBOOK_ID/boot.plist)." >&2
+  exit 1
 fi
+if [ ! -f "$ROOT/ids.txt" ] || ! grep -qxF "$BOOT_ID" "$ROOT/ids.txt"; then
+  echo "ERRO: PowerBook ID '$BOOT_ID' não consta em ids.txt; ISO não será gerada." >&2
+  exit 1
+fi
+echo "    powerbook_id=$BOOT_ID (validado em ids.txt)"
 echo "    boot args: $BOOTARGS"
 
 command -v lb >/dev/null 2>&1 || {
@@ -490,7 +490,7 @@ mmd -i "$EFI_IMG" ::/EFI ::/EFI/BOOT ::/OEMX
 mcopy -i "$EFI_IMG" "$ROOT/Bootloader/build/BOOTX64.EFI" ::/EFI/BOOT/BOOTX64.EFI
 mcopy -i "$EFI_IMG" "$EFI_KERNEL" ::/OEMX/oem-x.ekern
 mcopy -i "$EFI_IMG" "$EFI_INITRD" ::/OEMX/pineapple.boot
-printf '%s initrd=\\OEMX\\pineapple.boot\n' "$BOOTARGS" > "$ROOT/Bootloader/build/bootargs.txt"
+printf '%s initrd=\OEMX\pineapple.boot\n' "$BOOTARGS" > "$ROOT/Bootloader/build/bootargs.txt"
 mcopy -i "$EFI_IMG" "$ROOT/Bootloader/build/bootargs.txt" ::/OEMX/bootargs.txt
 xorriso -indev binary.iso -outdev "$ISO" \
   -map "$EFI_IMG" /boot/grub/efi.img \
