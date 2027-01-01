@@ -32,19 +32,16 @@ as licenças dos componentes herdados permanecem intactos.
 
 ## Hardware por build (allowlist)
 
-O build embute `Kernel/hwlist.txt` em **allowlist de hardware** (`allowed_hw.h`).
-No boot, qualquer placa **display** (GPU) ou **rede** (wifi/ethernet) cujo
-PCI `vendor:device` **não** esteja na lista causa **kernel panic** estilo
-macOS. **Cada build aceita só o hardware escolhido na hora de compilar:**
+A validação PCI por allowlist está **temporariamente desativada** durante a
+fase de bring-up e teste em máquinas virtuais. O código de `hwcheck/`
+permanece no repositório, mas não é copiado/compilado pelo build atual e
+`CONFIG_PINEAPPLE_HWCHECK` fica desativado.
 
-```bash
-# Antes de compilar, edite Kernel/hwlist.txt (use lspci -nn):
-#   8086:9a49:03    Intel UHD (GPU)
-#   8086:2723:02    Intel Wi-Fi AX200
-./Scripts/build-kernel.sh
-```
-
-Lista vazia = sem restrição PCI (só o PowerBook ID vale).
+**Única verificação de identidade ativa nesta fase:** PowerBook ID obrigatório,
+validado contra `ids.txt` tanto no kernel quanto no initramfs. Isso
+permite testar em VMware/QEMU sem exigir que o hardware virtual corresponda
+a uma lista PCI específica. A validação PNFS continua aplicável somente fora
+do modo Live, conforme a seção abaixo.
 
 ## Identidade e "esconder a marca"
 
