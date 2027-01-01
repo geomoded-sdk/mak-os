@@ -70,7 +70,7 @@ static BOOLEAN has_powerbook_id(VOID)
             ;
         if (!needle[j]) {
             CHAR16 first = load_options[i + j];
-            if (first && first != L' ' && first != L'\\r' && first != L'\\n')
+            if (first && first != L' ' && first != L'\r' && first != L'\n')
                 return TRUE;
         }
     }
@@ -97,7 +97,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system_table)
     }
 
     if (!load_boot_options(self->DeviceHandle)) {
-        print_line(L"OEM-X: cannot read OEMX\\\\bootargs.txt; refusing to boot without PowerBook ID\\r\\n");
+        print_line(L"OEM-X: cannot read OEMX\\bootargs.txt; refusing to boot without PowerBook ID\r\n");
         return EFI_NOT_FOUND;
     }
     if (!has_powerbook_id()) {
