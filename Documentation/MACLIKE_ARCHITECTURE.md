@@ -27,7 +27,7 @@ navegacao Pineapple sobre essa base.
 | XDG, D-Bus, Wayland, portals, systemd, POSIX                |
 +-------------------------------------------------------------+
 | Pineapple Kernel 6.1                                       |
-| Linux 6.1 + configuracao Pineapple + modulos assinados      |
+| OEM-X (base upstream Linux 6.1) + configuracao Pineapple + modulos assinados |
 +-------------------------------------------------------------+
 | Hardware                                                    |
 +-------------------------------------------------------------+
@@ -93,7 +93,7 @@ servicos. Isso nao significa copiar implementacao.
 4. **Experiencia de sistema**: aplicativos padrao, preferencias, instalador,
    atualizador e recuperacao com a mesma nomenclatura e hierarquia visual.
 5. **Kernel**: somente depois de medir uma necessidade real, avaliar patches
-   Linux 6.1 e modulos novos. Cada mudanca deve ter teste de boot e rollback.
+   OEM-X (derivado da base upstream Linux 6.1) e modulos novos. Cada mudanca deve ter teste de boot e rollback.
 
 ## Criterios de aceite
 

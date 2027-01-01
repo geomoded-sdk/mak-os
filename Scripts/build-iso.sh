@@ -14,12 +14,11 @@ ARCH="${ARCH:-amd64}"
 OUTPUT="${OUTPUT:-build}"
 MIRROR="${MIRROR:-http://deb.debian.org/debian}"
 MIRROR="${MIRROR%/}"
-# PowerBook ID obrigatório (ver ids.txt). Se vazio, o live boot entra em
-# kernel panic até que o argumento -pineapplepowerbookid=<ID> seja fornecido
-# na linha de comando do kernel (ex.: editando o GRUB na tela de boot).
-# Fallback temporário para builds experimentais. A CI pode sobrescrever por
-# secret, mas nunca deixa a ISO ser gerada sem um ID válido.
-POWERBOOK_ID="${POWERBOOK_ID:-QZTM58304}"
+# PowerBook ID obrigatório (ver ids.txt). A build falha cedo se o ID
+# não vier do ambiente/boot.plist ou não existir na lista permitida.
+# O ID vem do ambiente (POWERBOOK_ID) ou do boot.plist. Não inventa um ID
+# silenciosamente: se ambos estiverem vazios, a build falha abaixo.
+POWERBOOK_ID="${POWERBOOK_ID:-}"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LB_DIR="$ROOT/Installer/live-build"
@@ -58,7 +57,7 @@ PY
 # O loader OEM-X precisa deixar o diagnóstico visível durante os builds
 # experimentais. O splash silencioso escondia o ponto exato de falhas de
 # firmware, initramfs e GPU.
-DEFAULT_BOOT_ARGS="console=ttyS0,115200 console=tty0 earlycon=uart8250,io,0x3f8,115200n8 keep_bootcon loglevel=8 ignore_loglevel rd.debug locale=pt_BR.UTF-8 pineapple.hwcheck=lock"
+DEFAULT_BOOT_ARGS="console=ttyS0,115200 console=tty0 earlycon=uart8250,io,0x3f8,115200n8 keep_bootcon loglevel=8 ignore_loglevel rd.debug locale=pt_BR.UTF-8"
 PLIST_ARGS="$(plist_get Arguments)"
 PLIST_FS="$(plist_get FileSystem)"
 PLIST_VERBOSE="$(plist_get Verbose)"
@@ -87,14 +86,14 @@ fi
 echo "==> Pineapple OS ISO build"
 echo "    distro=$DISTRO suite=$SUITE arch=$ARCH"
 if [ -z "$BOOT_ID" ]; then
-  echo "    [ATENÇÃO] PowerBook ID vazio (env POWERBOOK_ID/boot.plist) — o live boot"
-  echo "              exigirá -pineapplepowerbookid=<ID> na tela do GRUB (senão: panic)."
-else
-  echo "    powerbook_id=$BOOT_ID"
-  if [ -f "$ROOT/ids.txt" ] && ! grep -qx "$BOOT_ID" "$ROOT/ids.txt"; then
-    echo "    [ATENÇÃO] PowerBook ID '$BOOT_ID' NÃO está em ids.txt — boot dará panic."
-  fi
+  echo "ERRO: PowerBook ID obrigatório ausente (POWERBOOK_ID/boot.plist)." >&2
+  exit 1
 fi
+if [ ! -f "$ROOT/ids.txt" ] || ! grep -qxF "$BOOT_ID" "$ROOT/ids.txt"; then
+  echo "ERRO: PowerBook ID '$BOOT_ID' não consta em ids.txt; ISO não será gerada." >&2
+  exit 1
+fi
+echo "    powerbook_id=$BOOT_ID (validado em ids.txt)"
 echo "    boot args: $BOOTARGS"
 
 command -v lb >/dev/null 2>&1 || {
@@ -152,6 +151,8 @@ cat > config/package-lists/pineappleos.list.chroot <<'EOF'
 # --- sistema base ---
 linux-image-amd64
 linux-headers-amd64
+live-boot
+initramfs-tools
 build-essential
 libelf-dev
 libssl-dev
@@ -394,11 +395,44 @@ fi
 # instala LPNU/APFS legados: aplicações Linux usam a ABI de usuário normal e
 # os volumes do sistema usam o PNFS nativo.
 KERNEL_DIST="$(dirname "$PINEAPPLE_KERNEL_DIR")"
-if [ -d "$KERNEL_DIST/lib/modules" ]; then
-  echo "==> Incluindo módulos do OEM-X no chroot"
-  mkdir -p config/includes.chroot/lib/modules
-  cp -a "$KERNEL_DIST/lib/modules/." config/includes.chroot/lib/modules/
-fi
+KERNEL_FILE="$(find "$PINEAPPLE_KERNEL_DIR" -maxdepth 1 -type f -name 'oem-x.ekern-*' -print -quit 2>/dev/null || true)"
+[ -n "$KERNEL_FILE" ] || {
+  echo "ERRO: kernel OEM-X não encontrado em $PINEAPPLE_KERNEL_DIR" >&2
+  exit 1
+}
+OEMX_RELEASE="${KERNEL_FILE##*oem-x.ekern-}"
+[ -d "$KERNEL_DIST/lib/modules/$OEMX_RELEASE" ] || {
+  echo "ERRO: módulos OEM-X ausentes para $OEMX_RELEASE" >&2
+  exit 1
+}
+echo "==> Incluindo módulos OEM-X ($OEMX_RELEASE) no chroot"
+mkdir -p config/includes.chroot/lib/modules
+cp -a "$KERNEL_DIST/lib/modules/$OEMX_RELEASE" config/includes.chroot/lib/modules/
+
+# Gera o initramfs dentro do chroot live-build, contra os módulos OEM-X e
+# incluindo live-boot. O initrd do kernel Debian não é compatível com OEM-X.
+mkdir -p config/hooks/live
+cat > config/hooks/live/0100-oemx-initramfs.hook.chroot <<HOOK
+#!/bin/sh
+set -eu
+OEMX_RELEASE='${OEMX_RELEASE}'
+MODULE_DIR="/lib/modules/$OEMX_RELEASE"
+[ -d "$MODULE_DIR" ] || {
+  echo "ERRO: módulos OEM-X ausentes no chroot: $MODULE_DIR" >&2
+  exit 1
+}
+command -v update-initramfs >/dev/null 2>&1 || {
+  echo "ERRO: initramfs-tools/update-initramfs não está instalado" >&2
+  exit 1
+}
+rm -f /boot/initrd.img-*
+update-initramfs -c -k "$OEMX_RELEASE"
+[ -s "/boot/initrd.img-$OEMX_RELEASE" ] || {
+  echo "ERRO: initramfs OEM-X não foi gerado" >&2
+  exit 1
+}
+HOOK
+chmod +x config/hooks/live/0100-oemx-initramfs.hook.chroot
 
 # ------------------------------------------------------------ ponte El Torito
 # O firmware ainda usa o core El Torito compatível para BIOS/UEFI, mas nunca
@@ -410,14 +444,14 @@ cat > config/hooks/0020-pineapple-grub.cfg.hook.binary <<EOF
 set -eu
 # O ISO carrega o kernel Pineapple compilado pelo projeto, nunca o kernel
 # genérico produzido automaticamente pelo live-build. O initramfs live é
-# preservado, pois contém a sessão gráfica e o live-boot.
-LIVE_INITRAMFS="\$(find binary/live -maxdepth 1 -type f -name 'initrd.img-*' -print -quit 2>/dev/null || true)"
+# gerado para esta versão OEM-X e inclui live-boot.
+LIVE_INITRAMFS="\$(find binary/live -maxdepth 1 -type f -name 'initrd.img-${OEMX_RELEASE}' -print -quit 2>/dev/null || true)"
 rm -f binary/live/vmlinuz-* binary/live/oem-x.ekern binary/live/pineapple.boot
 CUSTOM_KERNEL_DIR="${PINEAPPLE_KERNEL_DIR}"
 KERNEL_FILE="\$(find "\$CUSTOM_KERNEL_DIR" -maxdepth 1 -type f -name 'oem-x.ekern-*' -print -quit 2>/dev/null || true)"
 [ -n "\$KERNEL_FILE" ] && [ -n "\$LIVE_INITRAMFS" ] || {
     echo "ERRO: kernel Pineapple ausente em \$CUSTOM_KERNEL_DIR" >&2
-    echo "Execute build-kernel.sh com KERNEL_BUILD_OUT e mantenha o initramfs live." >&2
+    echo "Execute build-kernel.sh com KERNEL_BUILD_OUT e gere o initramfs para OEM-X." >&2
     exit 1
 }
 cp "\$KERNEL_FILE" binary/live/oem-x.ekern
@@ -490,7 +524,7 @@ mmd -i "$EFI_IMG" ::/EFI ::/EFI/BOOT ::/OEMX
 mcopy -i "$EFI_IMG" "$ROOT/Bootloader/build/BOOTX64.EFI" ::/EFI/BOOT/BOOTX64.EFI
 mcopy -i "$EFI_IMG" "$EFI_KERNEL" ::/OEMX/oem-x.ekern
 mcopy -i "$EFI_IMG" "$EFI_INITRD" ::/OEMX/pineapple.boot
-printf '%s initrd=\\OEMX\\pineapple.boot\n' "$BOOTARGS" > "$ROOT/Bootloader/build/bootargs.txt"
+printf '%s initrd=%s\n' "$BOOTARGS" '\OEMX\pineapple.boot' > "$ROOT/Bootloader/build/bootargs.txt"
 mcopy -i "$EFI_IMG" "$ROOT/Bootloader/build/bootargs.txt" ::/OEMX/bootargs.txt
 xorriso -indev binary.iso -outdev "$ISO" \
   -map "$EFI_IMG" /boot/grub/efi.img \

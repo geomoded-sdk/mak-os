@@ -13,8 +13,8 @@
 - **Login estilo macOS**: wallpaper escurecido, relógio, avatar do usuário e
   campo de senha (SDDM).
 - **Kernel panic por PowerBook ID**: o sistema só inicia com o argumento de
-  boot `-pineapplepowerbookid=<ID>` (ID válido de `ids.txt`); sem ele, o
-  kernel entra em panic estilo macOS.
+  boot `-pineapplepowerbookid=<ID>` (ID válido de `ids.txt`), inclusive no
+  Live ISO/VM; sem ele, o kernel entra em panic estilo macOS.
 - **Volume PNFS obrigatório**: fora do modo live, o boot também exige um volume
   de dados PNFS nativo via `-pineapplefs=<dev>` (ou detectado
   no `/etc/fstab`); sem ele → kernel panic (como o macOS exige APFS).
@@ -52,7 +52,7 @@ PineappleOS/
 ├── Filesystem/    # PNFS nativo + recursos APFS/HFS+ (snapshots, clones, checksums)
 ├── Installer/     # live-build, GRUB, Plymouth, SDDM, schemas, systemd, initramfs
 ├── Orchard/       # instalador próprio (motor Rust + UI GTK4/GLS Render)
-├── Kernel/        # Fonte integrado e identidade do OEM-X Kernel
+├── Kernel/        # Árvore-fonte e componentes do kernel OEM-X
 ├── Apps/          # Aplicativos nativos (Python/GTK4) + daemon de wallpaper
 ├── Compatibility/ # Flatpak, AppImage, Wine, Darling, Waydroid
 ├── Scripts/       # Scripts de build, install, testes e geração de imagens

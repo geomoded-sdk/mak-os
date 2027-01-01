@@ -35,6 +35,112 @@ def le32(b, off):
     return struct.unpack_from("<I", b, off)[0]
 
 
+def fat32_has_path(image, path_parts):
+    """Confere um caminho 8.3 dentro de uma imagem FAT32."""
+    if len(image) < 512 or image[510:512] != b"\\x55\\xaa":
+        return False
+
+    bps = struct.unpack_from("<H", image, 11)[0]
+    spc = image[13]
+    reserved = struct.unpack_from("<H", image, 14)[0]
+    fats = image[16]
+    total16 = struct.unpack_from("<H", image, 19)[0]
+    fatsz16 = struct.unpack_from("<H", image, 22)[0]
+    total32 = struct.unpack_from("<I", image, 32)[0]
+    fatsz32 = struct.unpack_from("<I", image, 36)[0]
+    root_cluster = struct.unpack_from("<I", image, 44)[0] & 0x0FFFFFFF
+
+    total_sectors = total16 or total32
+    fat_size = fatsz16 or fatsz32
+    if (bps != 512 or spc == 0 or (spc & (spc - 1)) != 0
+            or reserved == 0 or fats == 0 or fat_size == 0
+            or total_sectors == 0 or root_cluster < 2):
+        return False
+
+    volume_size = total_sectors * bps
+    if volume_size > len(image):
+        return False
+
+    fat_offset = reserved * bps
+    data_offset = (reserved + fats * fat_size) * bps
+    cluster_size = spc * bps
+    if data_offset >= volume_size:
+        return False
+
+    def cluster_offset(cluster):
+        if cluster < 2:
+            return None
+        offset = data_offset + (cluster - 2) * cluster_size
+        if offset < data_offset or offset + cluster_size > volume_size:
+            return None
+        return offset
+
+    def next_cluster(cluster):
+        off = fat_offset + cluster * 4
+        if off + 4 > min(data_offset, volume_size):
+            return None
+        value = struct.unpack_from("<I", image, off)[0] & 0x0FFFFFFF
+        if value >= 0x0FFFFFF8 or value == 0x0FFFFFF7:
+            return None
+        if value < 2:
+            return None
+        return value
+
+    def find_entry(directory_cluster, short_name):
+        cluster = directory_cluster
+        visited = set()
+        while cluster not in visited:
+            visited.add(cluster)
+            off = cluster_offset(cluster)
+            if off is None:
+                return None
+            chunk = image[off:off + cluster_size]
+            for pos in range(0, len(chunk) - 31, 32):
+                entry = chunk[pos:pos + 32]
+                first = entry[0]
+                if first == 0x00:
+                    return None
+                if first == 0xE5 or entry[11] == 0x0F:
+                    continue
+                if entry[11] & 0x08:
+                    continue
+                if entry[:11] == short_name:
+                    high = struct.unpack_from("<H", entry, 20)[0]
+                    low = struct.unpack_from("<H", entry, 26)[0]
+                    start = (high << 16) | low
+                    size = struct.unpack_from("<I", entry, 28)[0]
+                    return entry[11], start, size
+            nxt = next_cluster(cluster)
+            if nxt is None:
+                return None
+            cluster = nxt
+        return None
+
+    current = root_cluster
+    for index, part in enumerate(path_parts):
+        encoded = part.upper().encode("ascii")
+        if len(encoded) > 8:
+            return False
+        short_name = encoded.ljust(8, b" ") + (b" " * 3 if index < len(path_parts) - 1
+                                              else b"")
+        if index == len(path_parts) - 1:
+            short_name = encoded[:8].ljust(8, b" ") + b"EFI"
+        found = find_entry(current, short_name)
+        if found is None:
+            return False
+        attributes, start_cluster, file_size = found
+        is_directory = bool(attributes & 0x10)
+        if index < len(path_parts) - 1:
+            if not is_directory or start_cluster < 2:
+                return False
+            current = start_cluster
+        elif is_directory or start_cluster < 2 or file_size == 0:
+            return False
+    return True
+
+
+
+
 class SectorReader:
     def __init__(self, data):
         self.data = data
@@ -341,31 +447,19 @@ def main():
     # catálogo El Torito. Confere sua geometria mínima e o diretório raiz no
     # formato FAT 8.3, em vez de procurar texto solto no ISO inteiro.
     has_efi = False
-    if efi_rba and efi_nsec:
+    if efi_rba:
         image_off = efi_rba * 2048
-        image_size = efi_nsec * 512  # campo El Torito é contado em setores de 512 B
         try:
-            fat = data[image_off:image_off + image_size]
-            if len(fat) >= 64 and fat[510:512] == b"\x55\xaa":
-                bytes_per_sector = struct.unpack_from("<H", fat, 11)[0]
-                reserved = struct.unpack_from("<H", fat, 14)[0]
-                fat_count = fat[16]
-                root_entries = struct.unpack_from("<H", fat, 17)[0]
-                sectors_per_fat = struct.unpack_from("<H", fat, 22)[0]
-                root_off = (reserved + fat_count * sectors_per_fat) * bytes_per_sector
-                root_size = root_entries * 32
-                root = fat[root_off:root_off + root_size]
-                for pos in range(0, len(root) - 31, 32):
-                    entry = root[pos:pos + 32]
-                    if entry[0] == 0x00:
-                        break
-                    # O diretório raiz contém EFI; o BOOTX64.EFI fica em
-                    # subdiretórios. A assinatura 8.3 abaixo é encontrada na
-                    # área FAT inteira e só é aceita junto de uma FAT válida.
-                    if entry[:11] == b"BOOTX64 EFI":
-                        has_efi = struct.unpack_from("<I", entry, 28)[0] > 0
-                        break
-                if not has_efi:
+            # El Torito pode registrar sectors=0 para a imagem EFI.
+            # Nesse caso, a geometria real é lida do BPB da própria FAT32.
+            if image_off < len(data):
+                fat_view = data[image_off:]
+                has_efi = fat32_has_path(fat_view, ["EFI", "BOOT", "BOOTX64"])
+                if has_efi and efi_nsec == 0:
+                    print("    El Torito EFI: tamanho recuperado do BPB FAT32")
+        except (IndexError, struct.error):
+            has_efi = False
+    if not has_efi:
                     has_efi = b"BOOTX64 EFI" in fat
         except (IndexError, struct.error):
             has_efi = False

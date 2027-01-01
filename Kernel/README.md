@@ -5,17 +5,15 @@
 
 ## O que é este "kernel"?
 
-O Pineapple OS usa uma arvore local do kernel **Linux 6.1**, compilada com uma
-configuração OEM-X (`config-oem-x`) e com o código do projeto integrado
-em `Kernel/pineapple/`. A identidade
-de plataforma é **Pineapple Kernel** — do mesmo jeito que o Android chama seu
-kernel de "Android Kernel" mesmo sendo Linux por baixo.
+O OEM-X mantém sua árvore-fonte em `Kernel/oem-x/`. Ela parte da versão
+upstream **Linux 6.1** e integra componentes próprios do OEM-X/Pineapple, com
+configuração dedicada (`config-oem-x`). A identidade de plataforma exposta ao
+sistema é **OEM-X**.
 
-Um detalhe importante, de forma honesta: **não é possível ter um kernel "não
-Linux baseado em Linux"**. O kernel que roda no hardware É o Linux — o que dá
-para fazer (e fazemos) é rebrandar, esconder a marca e adicionar comportamento
-próprio (como o bloqueio por PowerBook ID). Um kernel verdadeiramente novo
-(estilo XNU do macOS) seria um projeto de anos, fora do escopo de um repo.
+**Proveniência preservada:** renomear o diretório não altera a origem do
+código. A árvore contém a base upstream Linux 6.1 e modificações OEM-X; os
+identificadores internos necessários à compilação, os avisos de copyright e
+as licenças dos componentes herdados permanecem intactos.
 
 ## Arquivos
 
@@ -25,32 +23,29 @@ próprio (como o bloqueio por PowerBook ID). Um kernel verdadeiramente novo
 | `pineapple/`               | Código real integrado em `drivers/pineapple/`        |
 | `pineapple/bsd/`           | Camada FreeBSD (sysctl estilo BSD, híbrido XNU)      |
 | `pineapple/bootargs/`      | Boot-args no kernel (PowerBook ID + PNFS)            |
-| `pineapple/hwcheck/`       | Allowlist de hardware por build (panic se fora)      |
+| `pineapple/hwcheck/`       | Código legado da allowlist PCI (temporariamente desativado) |
 | `pineapple/pnfs/`          | PNFS — filesystem de kernel (mount -t pnfs)          |
-| `hwlist.txt`               | Hardware autorizado NESTA build (GPU, wifi, …)       |
-| `vendor/linux-6.1.tar.xz`  | Fonte Linux 6.1 local, sem download no build        |
+| `hwlist.txt`               | Allowlist PCI reservada para reativação futura       |
+| `vendor/linux-6.1.tar.xz`  | Arquivo upstream 6.1 (nome original preservado)        |
 | `build/`                   | Diretório de build (gerado, fora do git)             |
 | `../Scripts/build-kernel.sh` | Compila o kernel + módulos + initramfs             |
 
 ## Hardware por build (allowlist)
 
-O build embute `Kernel/hwlist.txt` em **allowlist de hardware** (`allowed_hw.h`).
-No boot, qualquer placa **display** (GPU) ou **rede** (wifi/ethernet) cujo
-PCI `vendor:device` **não** esteja na lista causa **kernel panic** estilo
-macOS. **Cada build aceita só o hardware escolhido na hora de compilar:**
+A validação PCI por allowlist está **temporariamente desativada** durante a
+fase de bring-up e teste em máquinas virtuais. O código de `hwcheck/`
+permanece no repositório, mas não é copiado/compilado pelo build atual e
+`CONFIG_PINEAPPLE_HWCHECK` fica desativado.
 
-```bash
-# Antes de compilar, edite Kernel/hwlist.txt (use lspci -nn):
-#   8086:9a49:03    Intel UHD (GPU)
-#   8086:2723:02    Intel Wi-Fi AX200
-./Scripts/build-kernel.sh
-```
-
-Lista vazia = sem restrição PCI (só o PowerBook ID vale).
+**Única verificação de identidade ativa nesta fase:** PowerBook ID obrigatório,
+validado contra `ids.txt` tanto no kernel quanto no initramfs. Isso
+permite testar em VMware/QEMU sem exigir que o hardware virtual corresponda
+a uma lista PCI específica. A validação PNFS continua aplicável somente fora
+do modo Live, conforme a seção abaixo.
 
 ## Identidade e "esconder a marca"
 
-O build **modifica o fonte Linux** (`include/linux/uts.h` etc.): `uname -s`
+O build **modifica a árvore OEM-X**, derivada da base upstream 6.1 (`include/linux/uts.h` etc.): `uname -s`
 retorna `Pineapple` e `/proc/version` começa com `Pineapple version …`.
 O artefato do kernel **não se chama `vmlinuz`** — é **`pineapple.ekern`**
 (o initramfs live é `pineapple.boot`).
@@ -208,11 +203,11 @@ garantindo compatibilidade total.
 
 ```bash
 ./Scripts/build-kernel.sh            # usa fonte local, integra e compila
-make -C Kernel/build/linux-6.1 -j$(nproc) bzImage modules
+make -C Kernel/oem-x -j$(nproc) bzImage modules
 ```
 
-O script nao baixa o Linux durante o build. Ele usa `Kernel/linux-6.1/` quando
-essa arvore estiver extraida; caso contrario, extrai o arquivo local
+O script nao baixa fontes durante o build. Ele usa `Kernel/oem-x/` quando
+essa arvore estiver presente; caso contrario, extrai o arquivo upstream local
 `Kernel/vendor/linux-6.1.tar.xz` (ou as partes locais com sufixo
 `.part-*`). Se nenhum dos dois existir, o build falha de forma explicita.
 

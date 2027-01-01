@@ -3,7 +3,7 @@
 #  build-kernel.sh — compila o kernel do Pineapple OS
 #
 #  O que acontece:
-#    1. Usa a árvore-fonte oficial do Linux em Kernel/linux-<versao>.
+#    1. Usa a árvore-fonte OEM-X em Kernel/oem-x (base upstream 6.1).
 #    2. Integra o código OEM-X em drivers/pineapple/.
 #    3. Aplica a configuração OEM-X (Kernel/config-oem-x).
 #    4. Compila a árvore resultante (bzImage) e os módulos.
@@ -24,7 +24,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION="${VERSION:-6.1}"
 CONFIG_FILE="${CONFIG_FILE:-$ROOT/Kernel/config-oem-x}"
 TARGET_DIR="$ROOT/Kernel/build"
-KERNEL_SOURCE_DIR="${KERNEL_SOURCE_DIR:-$ROOT/Kernel/linux-$VERSION}"
+KERNEL_SOURCE_DIR="${KERNEL_SOURCE_DIR:-$ROOT/Kernel/oem-x}"
 KERNEL_ARCHIVE="${KERNEL_ARCHIVE:-$ROOT/Kernel/vendor/linux-$VERSION.tar.xz}"
 KERNEL_BUILD_OUT="${KERNEL_BUILD_OUT:-}"
 KERNSRC="$KERNEL_SOURCE_DIR"
@@ -36,9 +36,9 @@ make -C "$ROOT/Filesystem/pineapplefs-c"
 sudo install -D -m 0755 "$ROOT/Filesystem/pineapplefs-c/pineapplefs-mkfs" \
   /usr/local/bin/pineapplefs-mkfs
 
-echo "==> Usando kernel oem - x + código OEM-X: $KERNEL_SOURCE_DIR"
+echo "==> Usando árvore-fonte OEM-X: $KERNEL_SOURCE_DIR"
 mkdir -p "$TARGET_DIR"
-if [ ! -d "$KERNEL_SOURCE_DIR" ]; then
+if [ ! -f "$KERNEL_SOURCE_DIR/Makefile" ]; then
   if [ ! -f "$KERNEL_ARCHIVE" ] && compgen -G "$KERNEL_ARCHIVE.part-*" >/dev/null; then
     KERNEL_ARCHIVE="$TARGET_DIR/linux-$VERSION.tar.xz"
     cat "$ROOT/Kernel/vendor/linux-$VERSION.tar.xz.part-"* > "$KERNEL_ARCHIVE"
@@ -54,10 +54,11 @@ if [ ! -d "$KERNEL_SOURCE_DIR" ]; then
   fi
   if [ -f "$KERNEL_ARCHIVE" ]; then
     echo "==> Extraindo arquivo local do kernel: $KERNEL_ARCHIVE"
-    tar -xJf "$KERNEL_ARCHIVE" -C "$ROOT/Kernel"
+    mkdir -p "$KERNEL_SOURCE_DIR"
+    tar -xJf "$KERNEL_ARCHIVE" --strip-components=1 -C "$KERNEL_SOURCE_DIR"
   else
     echo "ERRO: fonte local ausente: $KERNEL_SOURCE_DIR" >&2
-    echo "Coloque a arvore Linux $VERSION ou o arquivo $KERNEL_ARCHIVE." >&2
+    echo "Coloque a árvore OEM-X em $KERNEL_SOURCE_DIR ou o arquivo upstream $KERNEL_ARCHIVE." >&2
     exit 1
   fi
 fi
@@ -66,13 +67,15 @@ cd "$KERNEL_SOURCE_DIR"
 
 # GCC 15 usa C23 por padrão. O realmode do kernel 6.1 depende das declarações
 # booleanas GNU tradicionais; fixa GNU11 somente nesse sub-build compatível.
-printf '\n# OEM-X: compatibilidade com GCC 15+\nREALMODE_CFLAGS += -std=gnu11\n' \
-  >> arch/x86/realmode/Makefile
+if ! grep -qxF 'REALMODE_CFLAGS += -std=gnu11' arch/x86/realmode/Makefile; then
+  printf '\n# OEM-X: compatibilidade com GCC 15+\nREALMODE_CFLAGS += -std=gnu11\n' \
+    >> arch/x86/realmode/Makefile
+fi
 
 # =============================================================================
 #  Identidade OEM-X — modifica o código da árvore-base de verdade (uname/proc/version)
 #
-#  O sistema que roda É o Linux, mas se identifica como "Pineapple" em:
+#  A árvore OEM-X deriva do kernel upstream Linux 6.1; sua identidade exposta é OEM-X:
 #    * uname -s / uname -r          → OEM-X / <release>-oemx
 #    * /proc/version                → "OEM-X version …"
 #  (mesma filosofia do Android, que renomeia o banner do kernel.)
@@ -105,17 +108,16 @@ if [ "$patched_identity" -eq 0 ]; then
   echo "    aviso: fonte não expõe UTS_SYSNAME; mantendo identidade padrão" >&2
 fi
 
-# Integra codigo Pineapple diretamente na arvore Linux vendorizada.
+# Integra código Pineapple diretamente na árvore-fonte OEM-X.
 PINEAPPLE_SOURCE="$ROOT/Kernel/pineapple"
 DEST="$KERNSRC/drivers/pineapple"
-mkdir -p "$DEST/bsd" "$DEST/bootargs" "$DEST/hwcheck" "$DEST/pnfs"
+mkdir -p "$DEST/bsd" "$DEST/bootargs" "$DEST/pnfs"
 cp "$PINEAPPLE_SOURCE/Kconfig" "$PINEAPPLE_SOURCE/Makefile" \
    "$PINEAPPLE_SOURCE/pineapple_core.c" "$DEST/"
 mkdir -p "$DEST/compat"
 cp "$PINEAPPLE_SOURCE/compat/oemx_compat.c" "$DEST/compat/"
 cp "$PINEAPPLE_SOURCE/bsd/pineapple_bsd.c" "$DEST/bsd/"
 cp "$PINEAPPLE_SOURCE/bootargs/pineapple_boot.c" "$DEST/bootargs/"
-cp "$PINEAPPLE_SOURCE/hwcheck/pineapple_hwcheck.c" "$DEST/hwcheck/"
 cp "$PINEAPPLE_SOURCE/pnfs/pnfs_fs.c" "$DEST/pnfs/"
 mkdir -p "$DEST/lpnu"
 cp "$PINEAPPLE_SOURCE/lpnu/Makefile" "$DEST/lpnu/"
@@ -127,16 +129,10 @@ grep -qxF 'obj-y += pineapple/' "$KERNSRC/drivers/Makefile" \
   || printf '\nobj-y += pineapple/\n' >> "$KERNSRC/drivers/Makefile"
 
 # =============================================================================
-#  Headers gerados POR BUILD — allowlist de hardware + IDs do PowerBook
-#
-#  Cada build embute SUAS listas:
-#    * Kernel/hwlist.txt  → allowed_hw.h  (hardware aceito por esta build;
-#      placa fora da lista = kernel panic no boot)
-#    * ids.txt            → pineapple_ids.h (PowerBook IDs desta build)
+#  Headers gerados por build — somente IDs válidos de PowerBook.
+#  A allowlist PCI está temporariamente desativada; nesta fase, o único
+#  bloqueio de identidade/hardware é o PowerBook ID obrigatório.
 # =============================================================================
-# echo "==> Gerando allowlist de hardware (Kernel/hwlist.txt → allowed_hw.h)"
-# bash "$ROOT/Scripts/gen-allowed-hw.sh" \
-#   "$ROOT/Kernel/hwlist.txt" "$DEST/hwcheck/allowed_hw.h"
 
 echo "==> Gerando lista de PowerBook IDs (ids.txt → pineapple_ids.h)"
 {
@@ -156,19 +152,18 @@ echo "==> Gerando lista de PowerBook IDs (ids.txt → pineapple_ids.h)"
 echo "==> Aplicando config do Pineapple OS"
 cp "$CONFIG_FILE" .config
 
-# Habilita os módulos Pineapple (identidade, BSD, boot-args, hwcheck, PNFS).
+# Habilita os módulos Pineapple usados nesta build (identidade, BSD, boot-args e PNFS).
 # A allowlist de hardware e os IDs desta build já foram gerados acima.
 if [ -x scripts/config ]; then
   scripts/config --enable PINEAPPLE_CORE \
                  --enable PINEAPPLE_BSD \
                  --enable PINEAPPLE_BOOT \
                  --enable PINEAPPLE_BOOT_ENFORCE \
-                 --enable PINEAPPLE_HWCHECK \
                  --enable PINEAPPLE_PNFS \
                  --enable PINEAPPLE_LPNU
 else
   for opt in PINEAPPLE_CORE PINEAPPLE_BSD PINEAPPLE_BOOT \
-             PINEAPPLE_BOOT_ENFORCE PINEAPPLE_HWCHECK PINEAPPLE_PNFS \
+             PINEAPPLE_BOOT_ENFORCE PINEAPPLE_PNFS \
              PINEAPPLE_LPNU; do
     if grep -q "^# ${opt} is not set" .config; then
       sed -i "s/^# ${opt} is not set/${opt}=y/" .config
@@ -176,6 +171,13 @@ else
       printf '%s=y\n' "$opt" >> .config
     fi
   done
+fi
+# Defesa explícita: não compilar nem ativar a allowlist PCI nesta fase.
+if [ -x scripts/config ]; then
+  scripts/config --disable PINEAPPLE_HWCHECK
+else
+  sed -i '/^CONFIG_PINEAPPLE_HWCHECK=/d; /^# CONFIG_PINEAPPLE_HWCHECK is not set$/d' .config
+  printf '# CONFIG_PINEAPPLE_HWCHECK is not set\n' >> .config
 fi
 make CC="gcc -std=gnu11" HOSTCC="gcc -std=gnu11" \
   HOSTCFLAGS="-std=gnu11" KBUILD_HOSTCFLAGS="-std=gnu11" KCFLAGS="-std=gnu11" olddefconfig
