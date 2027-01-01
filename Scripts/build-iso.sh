@@ -17,9 +17,9 @@ MIRROR="${MIRROR%/}"
 # PowerBook ID obrigatório (ver ids.txt). Se vazio, o live boot entra em
 # kernel panic até que o argumento -pineapplepowerbookid=<ID> seja fornecido
 # na linha de comando do kernel (ex.: editando o GRUB na tela de boot).
-# Fallback temporário para builds experimentais. A CI pode sobrescrever por
-# secret, mas nunca deixa a ISO ser gerada sem um ID válido.
-POWERBOOK_ID="${POWERBOOK_ID:-QZTM58304}"
+# O ID vem do ambiente (POWERBOOK_ID) ou do boot.plist. Não inventa um ID
+# silenciosamente: se ambos estiverem vazios, a build falha abaixo.
+POWERBOOK_ID="${POWERBOOK_ID:-}"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LB_DIR="$ROOT/Installer/live-build"
