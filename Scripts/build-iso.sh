@@ -490,7 +490,7 @@ mmd -i "$EFI_IMG" ::/EFI ::/EFI/BOOT ::/OEMX
 mcopy -i "$EFI_IMG" "$ROOT/Bootloader/build/BOOTX64.EFI" ::/EFI/BOOT/BOOTX64.EFI
 mcopy -i "$EFI_IMG" "$EFI_KERNEL" ::/OEMX/oem-x.ekern
 mcopy -i "$EFI_IMG" "$EFI_INITRD" ::/OEMX/pineapple.boot
-printf '%s initrd=\OEMX\pineapple.boot\n' "$BOOTARGS" > "$ROOT/Bootloader/build/bootargs.txt"
+printf '%s initrd=%s\n' "$BOOTARGS" '\OEMX\pineapple.boot' > "$ROOT/Bootloader/build/bootargs.txt"
 mcopy -i "$EFI_IMG" "$ROOT/Bootloader/build/bootargs.txt" ::/OEMX/bootargs.txt
 xorriso -indev binary.iso -outdev "$ISO" \
   -map "$EFI_IMG" /boot/grub/efi.img \
