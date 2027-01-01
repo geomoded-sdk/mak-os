@@ -14,9 +14,8 @@ ARCH="${ARCH:-amd64}"
 OUTPUT="${OUTPUT:-build}"
 MIRROR="${MIRROR:-http://deb.debian.org/debian}"
 MIRROR="${MIRROR%/}"
-# PowerBook ID obrigatório (ver ids.txt). Se vazio, o live boot entra em
-# kernel panic até que o argumento -pineapplepowerbookid=<ID> seja fornecido
-# na linha de comando do kernel (ex.: editando o GRUB na tela de boot).
+# PowerBook ID obrigatório (ver ids.txt). A build falha cedo se o ID
+# não vier do ambiente/boot.plist ou não existir na lista permitida.
 # O ID vem do ambiente (POWERBOOK_ID) ou do boot.plist. Não inventa um ID
 # silenciosamente: se ambos estiverem vazios, a build falha abaixo.
 POWERBOOK_ID="${POWERBOOK_ID:-}"
