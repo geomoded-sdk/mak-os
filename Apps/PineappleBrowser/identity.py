@@ -63,8 +63,12 @@ class IdentitySelector:
             slot = self._counter % self.cycle_size
             self._counter += 1
 
-        # Spread the six test slots across the cycle instead of clustering them.
-        if self.mac_slots and (slot * self.mac_slots) % self.cycle_size < self.mac_slots:
+        # Place exactly mac_slots test responses across each complete cycle.
+        mac_positions = {
+            (index * self.cycle_size) // self.mac_slots
+            for index in range(self.mac_slots)
+        } if self.mac_slots else set()
+        if slot in mac_positions:
             return MACOS_TEST
         return PINEAPPLE
 
