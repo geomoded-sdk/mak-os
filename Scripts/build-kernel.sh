@@ -150,7 +150,7 @@ echo "==> Gerando lista de PowerBook IDs (ids.txt → pineapple_ids.h)"
 echo "==> Aplicando config do Pineapple OS"
 cp "$CONFIG_FILE" .config
 
-# Habilita os módulos Pineapple (identidade, BSD, boot-args, hwcheck, PNFS).
+# Habilita os módulos Pineapple usados nesta build (identidade, BSD, boot-args e PNFS).
 # A allowlist de hardware e os IDs desta build já foram gerados acima.
 if [ -x scripts/config ]; then
   scripts/config --enable PINEAPPLE_CORE \
