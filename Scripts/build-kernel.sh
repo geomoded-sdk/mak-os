@@ -109,14 +109,13 @@ fi
 # Integra código Pineapple diretamente na árvore-fonte OEM-X.
 PINEAPPLE_SOURCE="$ROOT/Kernel/pineapple"
 DEST="$KERNSRC/drivers/pineapple"
-mkdir -p "$DEST/bsd" "$DEST/bootargs" "$DEST/hwcheck" "$DEST/pnfs"
+mkdir -p "$DEST/bsd" "$DEST/bootargs" "$DEST/pnfs"
 cp "$PINEAPPLE_SOURCE/Kconfig" "$PINEAPPLE_SOURCE/Makefile" \
    "$PINEAPPLE_SOURCE/pineapple_core.c" "$DEST/"
 mkdir -p "$DEST/compat"
 cp "$PINEAPPLE_SOURCE/compat/oemx_compat.c" "$DEST/compat/"
 cp "$PINEAPPLE_SOURCE/bsd/pineapple_bsd.c" "$DEST/bsd/"
 cp "$PINEAPPLE_SOURCE/bootargs/pineapple_boot.c" "$DEST/bootargs/"
-cp "$PINEAPPLE_SOURCE/hwcheck/pineapple_hwcheck.c" "$DEST/hwcheck/"
 cp "$PINEAPPLE_SOURCE/pnfs/pnfs_fs.c" "$DEST/pnfs/"
 mkdir -p "$DEST/lpnu"
 cp "$PINEAPPLE_SOURCE/lpnu/Makefile" "$DEST/lpnu/"
@@ -128,16 +127,10 @@ grep -qxF 'obj-y += pineapple/' "$KERNSRC/drivers/Makefile" \
   || printf '\nobj-y += pineapple/\n' >> "$KERNSRC/drivers/Makefile"
 
 # =============================================================================
-#  Headers gerados POR BUILD — allowlist de hardware + IDs do PowerBook
-#
-#  Cada build embute SUAS listas:
-#    * Kernel/hwlist.txt  → allowed_hw.h  (hardware aceito por esta build;
-#      placa fora da lista = kernel panic no boot)
-#    * ids.txt            → pineapple_ids.h (PowerBook IDs desta build)
+#  Headers gerados por build — somente IDs válidos de PowerBook.
+#  A allowlist PCI está temporariamente desativada; nesta fase, o único
+#  bloqueio de identidade/hardware é o PowerBook ID obrigatório.
 # =============================================================================
-# echo "==> Gerando allowlist de hardware (Kernel/hwlist.txt → allowed_hw.h)"
-# bash "$ROOT/Scripts/gen-allowed-hw.sh" \
-#   "$ROOT/Kernel/hwlist.txt" "$DEST/hwcheck/allowed_hw.h"
 
 echo "==> Gerando lista de PowerBook IDs (ids.txt → pineapple_ids.h)"
 {
@@ -164,12 +157,11 @@ if [ -x scripts/config ]; then
                  --enable PINEAPPLE_BSD \
                  --enable PINEAPPLE_BOOT \
                  --enable PINEAPPLE_BOOT_ENFORCE \
-                 --enable PINEAPPLE_HWCHECK \
                  --enable PINEAPPLE_PNFS \
                  --enable PINEAPPLE_LPNU
 else
   for opt in PINEAPPLE_CORE PINEAPPLE_BSD PINEAPPLE_BOOT \
-             PINEAPPLE_BOOT_ENFORCE PINEAPPLE_HWCHECK PINEAPPLE_PNFS \
+             PINEAPPLE_BOOT_ENFORCE PINEAPPLE_PNFS \
              PINEAPPLE_LPNU; do
     if grep -q "^# ${opt} is not set" .config; then
       sed -i "s/^# ${opt} is not set/${opt}=y/" .config
@@ -177,6 +169,13 @@ else
       printf '%s=y\n' "$opt" >> .config
     fi
   done
+fi
+# Defesa explícita: não compilar nem ativar a allowlist PCI nesta fase.
+if [ -x scripts/config ]; then
+  scripts/config --disable PINEAPPLE_HWCHECK
+else
+  sed -i '/^CONFIG_PINEAPPLE_HWCHECK=/d; /^# CONFIG_PINEAPPLE_HWCHECK is not set$/d' .config
+  printf '# CONFIG_PINEAPPLE_HWCHECK is not set\n' >> .config
 fi
 make CC="gcc -std=gnu11" HOSTCC="gcc -std=gnu11" \
   HOSTCFLAGS="-std=gnu11" KBUILD_HOSTCFLAGS="-std=gnu11" KCFLAGS="-std=gnu11" olddefconfig
