@@ -67,8 +67,10 @@ cd "$KERNEL_SOURCE_DIR"
 
 # GCC 15 usa C23 por padrão. O realmode do kernel 6.1 depende das declarações
 # booleanas GNU tradicionais; fixa GNU11 somente nesse sub-build compatível.
-printf '\n# OEM-X: compatibilidade com GCC 15+\nREALMODE_CFLAGS += -std=gnu11\n' \
-  >> arch/x86/realmode/Makefile
+if ! grep -qxF 'REALMODE_CFLAGS += -std=gnu11' arch/x86/realmode/Makefile; then
+  printf '\n# OEM-X: compatibilidade com GCC 15+\nREALMODE_CFLAGS += -std=gnu11\n' \
+    >> arch/x86/realmode/Makefile
+fi
 
 # =============================================================================
 #  Identidade OEM-X — modifica o código da árvore-base de verdade (uname/proc/version)
