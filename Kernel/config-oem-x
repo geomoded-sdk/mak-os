@@ -1,6 +1,5 @@
 # ============================================================
 #  Kernel config — Pineapple OS (x86_64)
-#  Base: Debian/Ubuntu + otimizações para desempenho/RAM
 # ============================================================
 
 # ---------- Identidade ----------
