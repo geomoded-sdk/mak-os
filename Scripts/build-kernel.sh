@@ -38,7 +38,7 @@ sudo install -D -m 0755 "$ROOT/Filesystem/pineapplefs-c/pineapplefs-mkfs" \
 
 echo "==> Usando árvore-fonte OEM-X: $KERNEL_SOURCE_DIR"
 mkdir -p "$TARGET_DIR"
-if [ ! -d "$KERNEL_SOURCE_DIR" ]; then
+if [ ! -f "$KERNEL_SOURCE_DIR/Makefile" ]; then
   if [ ! -f "$KERNEL_ARCHIVE" ] && compgen -G "$KERNEL_ARCHIVE.part-*" >/dev/null; then
     KERNEL_ARCHIVE="$TARGET_DIR/linux-$VERSION.tar.xz"
     cat "$ROOT/Kernel/vendor/linux-$VERSION.tar.xz.part-"* > "$KERNEL_ARCHIVE"
