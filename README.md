@@ -4,7 +4,7 @@
 > (fundo claro + abacaxi), login estilo macOS, wallpapers dinâmicos e uma
 > identidade própria.
 
-**Base:** Debian/Ubuntu (live-build) · **Interface:** GTK4 + Wayland · **Linguagens:** Rust, C, Python
+**Base:** oem-x kernel · **Interface:** GTK4 + Wayland · **Linguagens:** Rust, C, Python
 
 ## Características
 
