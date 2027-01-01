@@ -121,8 +121,8 @@ static int __init pineapple_boot_init(void)
 		boot_live = 1;
 
 #ifdef CONFIG_PINEAPPLE_BOOT_ENFORCE
-	/* Fora o PowerBook ID no KERNEL (antes do userspace). */
-	if (!boot_live && !id_is_valid(boot_powerbookid)) {
+	/* PowerBook ID obrigatório em todos os modos, inclusive Live ISO/VM. */
+	if (!id_is_valid(boot_powerbookid)) {
 		panic("Pineapple OS: PowerBook ID inválido ou ausente.\n\n"
 		      "  O kernel exige -pineapplepowerbookid=<ID> válido\n"
 		      "  (lista desta build em pineapple_ids.h).\n\n"
