@@ -45,6 +45,9 @@ def peer_pid(conn: socket.socket) -> int | None:
     _pid, _uid, _gid = __import__("struct").unpack("3i", raw)
     return _pid
 
+def identify_process_name(combined: str) -> str:
+    return next((name for name, pattern in BROWSER_RULES if pattern.search(combined)), "other")
+
 def identify_process(pid: int | None) -> dict:
     if pid is None or pid <= 0:
         return {"family": "unknown", "process": "unknown"}
@@ -58,7 +61,7 @@ def identify_process(pid: int | None) -> dict:
     except OSError:
         executable = process
     combined = f"{process} {executable}"
-    family = next((name for name, pattern in BROWSER_RULES if pattern.search(combined)), "other")
+    family = identify_process_name(combined)
     return {"family": family, "process": process[:128]}
 
 def handle(conn: socket.socket) -> dict:
