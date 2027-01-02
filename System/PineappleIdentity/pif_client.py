@@ -1,4 +1,4 @@
-"""Client helper for Pineapple Identity Framework."""
+"""PIF client helper."""
 from __future__ import annotations
 import json
 import os
@@ -11,15 +11,17 @@ def get_profile(timeout: float = 2.0) -> dict:
         client.settimeout(timeout)
         client.connect(SOCKET_PATH)
         client.sendall(b"GET_PROFILE\n")
-        chunks = []
-        while True:
+        data = bytearray()
+        while b"\n" not in data:
             chunk = client.recv(4096)
             if not chunk:
                 break
-            chunks.append(chunk)
-            if b"\n" in chunk:
-                break
-    result = json.loads(b"".join(chunks).splitlines()[0])
+            data.extend(chunk)
+            if len(data) > 16384:
+                raise RuntimeError("PIF response too large")
+    if not data:
+        raise RuntimeError("empty PIF response")
+    result = json.loads(bytes(data).splitlines()[0])
     if "error" in result:
         raise RuntimeError(result["error"])
     return result
