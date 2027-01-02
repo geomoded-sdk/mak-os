@@ -1,0 +1,21 @@
+[Unit]
+Description=Pineapple Identity Framework local profile service
+After=local-fs.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/lib/pineapple-identity/pif_service.py
+RuntimeDirectory=pineapple-identity
+RuntimeDirectoryMode=0755
+User=root
+Group=root
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/run/pineapple-identity
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
