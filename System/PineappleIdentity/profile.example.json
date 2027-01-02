@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "profile_id": "pineapple",
+  "os_name": "Pineapple OS",
+  "os_family": "linux",
+  "platform_token": "Linux",
+  "browser_brand": "Pineapple",
+  "mode": "truthful-branding"
+}
