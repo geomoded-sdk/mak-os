@@ -11,35 +11,27 @@ jobs:
     name: Testes Python
     runs-on: ubuntu-latest
     timeout-minutes: 30
-
     steps:
       - name: Checkout
         uses: actions/checkout@v5
-
       - name: Instalar dependências de teste
         run: |
           bash Scripts/ci-apt.sh \
             python3 python3-gi python3-cairo \
             gir1.2-gtk-4.0 gir1.2-gstreamer-1.0 \
             gir1.2-gst-plugins-base-1.0
-
       - name: Verificar sintaxe Python
-        run: |
-          python3 -m compileall Apps AI Compatibility Installer
-
+        run: python3 -m compileall Apps AI Compatibility Installer
       - name: Rodar testes
-        run: |
-          python3 -m unittest discover -s tests -v
+        run: python3 -m unittest discover -s tests -v
 
   rust-components:
     name: Rust (shell + Orchard + PNFS)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-
     steps:
       - name: Checkout
         uses: actions/checkout@v5
-
       - name: Instalar dependências GTK
         run: |
           bash Scripts/ci-apt.sh \
@@ -47,27 +39,19 @@ jobs:
             wayland-protocols libxkbcommon-dev gobject-introspection \
             libgirepository1.0-dev libinput-dev libudev-dev \
             libfuse3-dev meson ninja-build pkg-config
-
       - name: Compilar gtk4-layer-shell
         run: |
           git clone --depth 1 \
             https://github.com/wmww/gtk4-layer-shell.git \
             /tmp/gtk4-layer-shell
-
-          meson setup \
-            /tmp/gtk4-layer-shell/build \
-            /tmp/gtk4-layer-shell \
-            -Dvapi=false
-
+          meson setup /tmp/gtk4-layer-shell/build /tmp/gtk4-layer-shell -Dvapi=false
           ninja -C /tmp/gtk4-layer-shell/build
           sudo ninja -C /tmp/gtk4-layer-shell/build install
           sudo ldconfig
-
       - name: Instalar Rust
         run: |
           rustup update stable
           rustup default stable
-
       - name: Verificar formatação
         run: |
           failed=0
@@ -76,17 +60,14 @@ jobs:
             cargo fmt --manifest-path "$crate/Cargo.toml" || failed=1
           done
           exit $failed
-
       - name: Verificar crates
         run: |
           failed=0
           for crate in Desktop Dock Launcher Launchpad Mission Canopy Gestures Filesystem/bfs-fuse Kernel/pineapple-init; do
             echo "==> check: $crate"
-            cargo check \
-              --manifest-path "$crate/Cargo.toml" || failed=1
+            cargo check --manifest-path "$crate/Cargo.toml" || failed=1
           done
           exit $failed
-
       - name: Verificar workspace Orchard
         run: |
           cargo fmt --manifest-path Orchard/Cargo.toml --all
@@ -96,16 +77,13 @@ jobs:
     name: Scripts shell
     runs-on: ubuntu-latest
     timeout-minutes: 15
-
     steps:
       - name: Checkout
         uses: actions/checkout@v5
-
       - name: Validar sintaxe dos scripts
         shell: bash
         run: |
           fail=0
-
           while IFS= read -r f; do
             # A árvore Linux vendorizada tem scripts upstream que usam
             # extensões específicas do Bash e não pertencem ao shell do OEM-X.
@@ -119,44 +97,30 @@ jobs:
               echo "OK: $f"
             fi
           done < <(git ls-files '*.sh' '*.hook.chroot')
-
           exit "$fail"
 
   icons:
     name: Geração de ícones
     runs-on: ubuntu-latest
     timeout-minutes: 15
-
     steps:
       - name: Checkout
         uses: actions/checkout@v5
-
       - name: Instalar Python
-        run: |
-          bash Scripts/ci-apt.sh python3
-
+        run: bash Scripts/ci-apt.sh python3
       - name: Gerar ícones
-        run: |
-          python3 Scripts/gen-icons.py
-
+        run: python3 Scripts/gen-icons.py
       - name: Validar SVGs
         run: |
           python3 - <<'PY'
           import glob
           import xml.etree.ElementTree as ET
-
-          files = glob.glob(
-              "Icons/pineapple-icons/**/*.svg",
-              recursive=True
-          )
-
+          files = glob.glob("Icons/pineapple-icons/**/*.svg", recursive=True)
           if not files:
               raise SystemExit("Nenhum SVG encontrado")
-
           for f in files:
               ET.parse(f)
               print(f"OK: {f}")
-
           print(f"{len(files)} SVG(s) válidos")
           PY
 
@@ -164,25 +128,21 @@ jobs:
     name: Compilar kernel OEM-X
     runs-on: ubuntu-latest
     timeout-minutes: 60
-
     steps:
       - name: Checkout
         uses: actions/checkout@v5
-
       - name: Instalar dependências de compilação
         run: |
           bash Scripts/ci-apt.sh \
             build-essential libncurses-dev bison flex libssl-dev \
             libelf-dev dwarves bc cpio zstd wget curl kmod \
             initramfs-tools busybox
-
       - name: Compilar kernel OEM-X
         env:
           KERNEL_BUILD_OUT: ${{ github.workspace }}/kernel-dist
         run: |
           chmod +x Scripts/build-kernel.sh
           ./Scripts/build-kernel.sh
-
       - name: Publicar kernel
         uses: actions/upload-artifact@v4
         with:
@@ -195,17 +155,14 @@ jobs:
     needs: kernel-build
     runs-on: ubuntu-latest
     timeout-minutes: 60
-
     steps:
       - name: Checkout
         uses: actions/checkout@v5
-
       - name: Baixar kernel Pineapple
         uses: actions/download-artifact@v5
         with:
           name: pineappleos-oem-x-kernel
           path: build/kernel-dist
-
       - name: Instalar dependências do build
         run: |
           bash Scripts/ci-apt.sh \
@@ -217,32 +174,25 @@ jobs:
             wayland-protocols libxkbcommon-dev gobject-introspection \
             libgirepository1.0-dev libinput-dev libudev-dev \
             meson ninja-build pkg-config
-
       - name: Verificar Python
-        run: |
-          python3 -m compileall Apps AI Compatibility Installer
-
+        run: python3 -m compileall Apps AI Compatibility Installer
       - name: Instalar Rust
         run: |
           rustup update stable
           rustup default stable
-
       - name: Compilar binários da interface
         run: |
           chmod +x Scripts/build-iso-binaries.sh
           ./Scripts/build-iso-binaries.sh
-
       - name: Gerar assets
         run: |
           python3 Scripts/gen-icons.py
           python3 Scripts/gen-backgrounds.py
           python3 Scripts/gen-catalina.py
-
       - name: Compilar bootloader OEM-X UEFI
         run: |
           chmod +x Scripts/build-bootloader.sh
           ./Scripts/build-bootloader.sh
-
       - name: Compilar ISO amd64
         env:
           PINEAPPLE_KERNEL_DIR: ${{ github.workspace }}/build/kernel-dist/boot
@@ -250,34 +200,7 @@ jobs:
           # ID de fixture do CI: explícito, versionado em ids.txt e usado
           # somente para provar a cadeia de boot. Builds reais informam o ID
           # do hardware por POWERBOOK_ID ou boot.plist.
-          export POWERBOOK_ID="$(grep -m1 -E '^[A-Z0-9]{8,10}
-
-      - name: Publicar ISO
-        uses: actions/upload-artifact@v4
-        with:
-          name: pineappleos-amd64-iso
-          path: pineappleos-*.iso
-          if-no-files-found: error
-
-      - name: Instalar ferramentas de validação/boot
-        run: |
-          bash Scripts/ci-apt.sh \
-            qemu-system-x86 ovmf python3
-
-      - name: Validar estrutura da ISO (espelho do Rufus)
-        run: |
-          ISO="$(ls pineappleos-*amd64.iso | head -n1)"
-          echo "Validando: $ISO"
-          python3 Scripts/iso-inspect.py "$ISO"
-
-      - name: Boot test QEMU básico (BIOS + UEFI)
-        run: |
-          ISO="$(ls pineappleos-*amd64.iso | head -n1)"
-          # Primeiro prova o handoff kernel → initramfs → basic.target. O
-          # teste gráfico recompacta 1,5 GiB de squashfs e escondia o ponto
-          # real da falha atrás de um timeout longo.
-          GRAPHICAL=0 BOOT_TIMEOUT=300 bash Scripts/boot-test-iso.sh "$ISO"
- ids.txt || true)"
+          export POWERBOOK_ID="$(grep -m1 -E '^[A-Z0-9]{8,10}' ids.txt || true)"
           if [ -z "$POWERBOOK_ID" ]; then
             echo "ERRO: ids.txt não contém um ID de teste válido" >&2
             exit 1
@@ -285,25 +208,13 @@ jobs:
           echo "CI PowerBook ID fixture: $POWERBOOK_ID"
           chmod +x Scripts/build-iso.sh
           sudo -E ./Scripts/build-iso.sh
-
-      - name: Publicar ISO
-        uses: actions/upload-artifact@v4
-        with:
-          name: pineappleos-amd64-iso
-          path: pineappleos-*.iso
-          if-no-files-found: error
-
       - name: Instalar ferramentas de validação/boot
-        run: |
-          bash Scripts/ci-apt.sh \
-            qemu-system-x86 ovmf python3
-
+        run: bash Scripts/ci-apt.sh qemu-system-x86 ovmf python3
       - name: Validar estrutura da ISO (espelho do Rufus)
         run: |
           ISO="$(ls pineappleos-*amd64.iso | head -n1)"
           echo "Validando: $ISO"
           python3 Scripts/iso-inspect.py "$ISO"
-
       - name: Boot test QEMU básico (BIOS + UEFI)
         run: |
           ISO="$(ls pineappleos-*amd64.iso | head -n1)"
@@ -311,3 +222,9 @@ jobs:
           # teste gráfico recompacta 1,5 GiB de squashfs e escondia o ponto
           # real da falha atrás de um timeout longo.
           GRAPHICAL=0 BOOT_TIMEOUT=300 bash Scripts/boot-test-iso.sh "$ISO"
+      - name: Publicar ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: pineappleos-amd64-iso
+          path: pineappleos-*.iso
+          if-no-files-found: error
