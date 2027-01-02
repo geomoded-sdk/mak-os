@@ -1,5 +1,5 @@
 [Unit]
-Description=Pineapple Identity Framework local profile service
+Description=Pineapple Identity Framework
 After=local-fs.target
 
 [Service]
