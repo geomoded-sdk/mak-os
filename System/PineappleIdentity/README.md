@@ -1,58 +1,51 @@
 # Pineapple Identity Framework (PIF)
 
 PIF is a local identity-branding service for Pineapple OS. It detects the
-connecting browser process on Linux using Unix socket peer credentials and
+connecting process over a Unix-domain socket using Linux peer credentials and
 returns a versioned Pineapple profile.
 
-## What is implemented
+## Implemented
 
 - Local Unix-domain socket service.
-- Process detection for Chromium-family, Firefox-family and WebKit-family
-  clients, with an `other` fallback.
-- JSON profile response through `pif_client.py`.
-- Profile validation and systemd service unit.
-- Basic offline tests in `test_pif.py`.
+- Detection of Chromium-family, Firefox-family and WebKit-family processes.
+- Read-only JSON profile client.
+- Browser-family branding dispatcher for browser-owned UI/diagnostics.
+- Profile validation, systemd unit, installation script and offline tests.
 
 ## Identity boundary
 
-The profile brands the operating system as **Pineapple OS** and the browser
-integration as **Pineapple**. PIF v1 retains `os_family=linux` and
-`platform_token=Linux`, which describe the actual kernel/platform family.
-The Pineapple brand is not a replacement for the underlying platform token.
+PIF brands the operating system as **Pineapple OS** and the integration as
+**Pineapple**. PIF v1 keeps `os_family=linux` and `platform_token=Linux`
+because those fields describe the actual kernel/platform family. The display
+brand is Pineapple; the platform token is not overwritten.
 
-Process detection does not itself change browser APIs, HTTP headers, or
-JavaScript properties. Each browser needs an adapter built into that browser
-or an officially supported extension/policy interface. The adapter contract
-and current status are in [BROWSER_ADAPTERS.md](BROWSER_ADAPTERS.md).
+The dispatcher selects the browser family and supplies branding metadata to
+integrated browser code. It does not rewrite website-visible platform APIs,
+HTTP headers, or JavaScript properties. Each browser requires a native
+integration to consume PIF. See [BROWSER_ADAPTERS.md](BROWSER_ADAPTERS.md).
 
 ## Install
 
-For a Debian-family image, install `pif_service.py` and `pif_client.py` in
-`/usr/lib/pineapple-identity/`, install the unit file in
-`/etc/systemd/system/`, and place the profile at
-`/etc/pineapple-identity/profile.json` if overriding defaults. Then run:
+Run from this directory on a Pineapple OS image:
 
 ```sh
-sudo systemctl daemon-reload
-sudo systemctl enable --now pineapple-identity.service
+sudo ./install.sh
 ```
 
-The service socket is `/run/pineapple-identity/pif.sock`. A client sends
-`GET_PROFILE` and receives one JSON response. The socket exposes only profile
-metadata; it does not provide a general command interface.
+For staged image builds, use `DESTDIR=/path/to/rootfs ./install.sh`.
+The service socket is `/run/pineapple-identity/pif.sock`. Clients send
+`GET_PROFILE` and receive one JSON response.
 
 ## Tests
-
-Run:
 
 ```sh
 python3 -m unittest discover -s System/PineappleIdentity -p 'test_*.py'
 ```
 
-## Not yet implemented
+## Remaining browser work
 
-The Chromium, Firefox and WebKit browser-side adapters are not present yet.
-Therefore PIF can detect those browser processes and return the Pineapple
-profile, but it cannot yet make every browser expose Pineapple branding to
-websites. Do not claim universal browser coverage until adapters and
-browser-version integration tests exist.
+The service detects browser families, but complete native integrations for
+Chromium, Firefox and WebKit are still required before their browser UI can
+consume the branding dispatcher automatically. PIF does not claim that
+websites see Pineapple as a platform. That would require browser-specific
+support and careful consistency with the real platform information.
